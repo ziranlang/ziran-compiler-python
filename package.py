@@ -20,6 +20,7 @@ EXPORTS = (
 )
 # Python lowers to generated TypeScript source parsed by that package.
 REQUIRES = ("typescript",)
+PORTABLE_REQUIRES = REQUIRES + ("c99",)
 
 
 if __name__ == "__main__":
