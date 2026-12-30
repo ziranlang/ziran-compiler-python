@@ -112,9 +112,9 @@ typedef struct Python {
   /* int, str, bytes, max ... get more than one value, or keywords, or could. */
   int converts;
   /* Something reads where an error was raised. */
-  int names_traces, uses_code, generator_state, generator_frames, coroutine_info,
-      in_coroutine, in_async_generator, coroutine_methods, has_coroutines, uses_cells,
-      checks_recursion;
+  int names_traces, uses_code, generator_state, generator_frames, async_frames,
+      coroutine_info, in_coroutine, in_async_generator, coroutine_methods,
+      has_coroutines, uses_cells, checks_recursion;
   const char *outer_name;
   /* Nothing can read the annotations of functions, so they are left out. The names that
    * the program reads then tell which imported types it needs. */
@@ -2248,6 +2248,8 @@ static void collect_globals(Python *p, Tree *n) {
     p->coroutine_info |= listed(
         " CoroutineType cr_code cr_origin cr_frame cr_running cr_suspended cr_await ",
         read);
+    p->async_frames |= !strcmp(read, "ag_frame");
+    p->uses_code |= p->async_frames || !strcmp(read, "ag_code");
     if (!strcmp(read, "gi_frame")) {
       p->names_traces = p->uses_code = p->generator_state = p->generator_frames = 1;
     }
@@ -3916,9 +3918,9 @@ static void expr(Python *p, Tree *n) {
     p->awaits_cancellable |= cancellable;
     int tracked = is(n, "Await") && p->in_coroutine;
     if (is(n, "Await") && p->in_async_generator) {
-      emit(p, cancellable ? "(await $agWait($cancellable(" : "(await $agWait(");
+      emit(p, "(await $agWait(");
       expr(p, value);
-      emit(p, cancellable ? ")))" : "))");
+      emit(p, cancellable ? ",$cancellable))" : "))");
       return;
     }
     if (is(n, "Await") && resumable(p)) {
@@ -3939,7 +3941,8 @@ static void expr(Python *p, Tree *n) {
             : is(n, "Yield")     ? "((yield "
             : p->generator_state ? "(yield* $generatorState.delegate("
                                  : "(yield* $yieldFrom(");
-    int position = p->generator_frames && !is(n, "Await") && !p->module->library;
+    int position = p->generator_frames && !p->in_async_generator && !is(n, "Await") &&
+                   !p->module->library;
     if (tracked) {
       emit(p, "$cr.wait(%u,", line_at(p->source, n->offset));
     }
@@ -4365,7 +4368,14 @@ static void define(Python *p, Tree *n, int method) {
     emit(p, "(($fn,$annotations)=>{$fn.__annotations__=$annotations;return $fn;})(");
   }
   if (generator && async) {
-    emit(p, "(($gen)=>(...$params)=>$asyncGenerator($gen,$params))(");
+    emit(p, "(($gen)=>(...$params)=>$asyncGenerator($gen,$params");
+    if (p->uses_code && !p->module->library) {
+      emit(p, ",$codes%u.get(%zu)", p->module->id, n->offset);
+      if (p->async_frames) {
+        emit(p, ",$generatorFrames");
+      }
+    }
+    emit(p, "))(");
   } else if (generator) {
     emit(p, "(($gen)=>(");
     if (p->names_traces && p->uses_code && !p->module->library) {
@@ -6004,6 +6014,9 @@ static void block(Python *p, Tree *body) {
     Tree *decorator = field(n, "decorator_list");
     mark(p, decorator ? decorator : n);
     /* The first statement in an exception handler also resumes a coroutine. */
+    if (p->in_async_generator && p->async_frames && !p->module->library) {
+      emit(p, "$agWait.at(%u);", line_at(p->source, n->offset));
+    }
     if (p->in_coroutine) {
       emit(p, "$cr.at(%u);", line_at(p->source, n->offset));
     }
