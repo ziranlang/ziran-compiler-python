@@ -7036,8 +7036,16 @@ static Node *python_parse(Frontend *frontend, Source *source, const char **files
   return root;
 }
 
+static const char *const python_libraries[] = {
+    "javascript/object",         "javascript/reflect", "javascript/regexp",
+    "javascript/object-statics", "javascript/json",    NULL};
+
 const Language python_language = {
     .parse = python_parse,
+    .libraries = python_libraries,
+    .await_library = "python/awaiting",
+    .ieee_power = 1,
+    .trace_source = 1,
 #ifdef PYTHON_CHANNEL
     .finish = python_parser_finish,
     .wait = python_parser_wait,
