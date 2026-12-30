@@ -5680,7 +5680,9 @@ static void link_asyncio(Python *p) {
   }
   emit(p, "$asyncio={...$lib_asyncio");
   if (events) {
-    emit(p, ",get_running_loop:e.get_running_loop");
+    emit(p, ",get_running_loop:e.get_running_loop,current_task:e.current_task,"
+            "all_tasks:e.all_tasks,create_task:e.create_task,ensure_future:e.ensure_"
+            "future");
     for (size_t i = 0; loop_exports[i]; i++) {
       emit(p, ",%s:e.%s", loop_exports[i], loop_exports[i]);
     }
@@ -6922,6 +6924,8 @@ static Node *python_parse(Frontend *frontend, Source *source, const char **files
     declare_module(p, m);
   }
   if (p->asyncio_events || p->asyncio_predicates) {
+    /* Explicit loops advance user coroutines one ready callback at a time. */
+    p->coroutine_methods |= p->asyncio_events;
     link_asyncio(p);
   }
   link_public_imports(p);
