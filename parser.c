@@ -7064,6 +7064,7 @@ static const char *python_record_prefix(const char *path) {
       !strcmp(path, "ziran/python-pathlib/os_path.c") ||
       !strcmp(path, "ziran/python-codecs/codecs.c") ||
       !strcmp(path, "ziran/python-struct/struct.c") ||
+      !strcmp(path, "ziran/python-string/formatter.c") ||
       !strcmp(path, "ziran/json/reader.c") ||
       !strncmp(path, "ziran/javascript/", sizeof("ziran/javascript/") - 1)) {
     return "python-";
@@ -7071,7 +7072,25 @@ static const char *python_record_prefix(const char *path) {
   return NULL;
 }
 
+static const char *python_record_layout(const char *first, const char *second) {
+  if (!strcmp(first, "ziran/python/dictionary.c")) {
+    return "dictionary-";
+  }
+  if (!strcmp(first, "ziran/python/buffers.c")) {
+    return second && !strcmp(second, "ziran/python-codecs/codecs.c") ? "formatted-"
+                                                                     : "buffers-";
+  }
+  if (!strcmp(first, "ziran/python-codecs/codecs.c")) {
+    return "codecs-";
+  }
+  if (!strcmp(first, "ziran/python-struct/struct.c")) {
+    return "struct-";
+  }
+  return NULL;
+}
+
 const Language python_language = {
+    .record_layout = python_record_layout,
     .record_prefix = python_record_prefix,
     .parse = python_parse,
     .libraries = python_libraries,

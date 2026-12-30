@@ -35,7 +35,9 @@ def compare(work, compiler, source):
 
 
 def check(work):
-    languages = {'python', 'typescript', 'c99'}
+    languages = bootstrap.select(['python'])
+    assert languages == {'python', 'typescript'}, languages
+    bootstrap.prepare_libraries(languages)
     image = work / 'python.zx'
     run(HOST, 'build', *bootstrap.sources(languages), *bootstrap.portable_options(languages),
         '--target', 'zx', '-o', image)
