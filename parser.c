@@ -7040,7 +7040,22 @@ static const char *const python_libraries[] = {
     "javascript/object",         "javascript/reflect", "javascript/regexp",
     "javascript/object-statics", "javascript/json",    NULL};
 
+/* Python loads its own shared header state before the JavaScript helpers.
+ * Keep these records separate from the standalone JavaScript versions. */
+static const char *python_record_prefix(const char *path) {
+  if (!strncmp(path, "ziran/python/", sizeof("ziran/python/") - 1) ||
+      !strcmp(path, "ziran/python-pathlib/os_path.c") ||
+      !strcmp(path, "ziran/python-codecs/codecs.c") ||
+      !strcmp(path, "ziran/python-struct/struct.c") ||
+      !strcmp(path, "ziran/json/reader.c") ||
+      !strncmp(path, "ziran/javascript/", sizeof("ziran/javascript/") - 1)) {
+    return "python-";
+  }
+  return NULL;
+}
+
 const Language python_language = {
+    .record_prefix = python_record_prefix,
     .parse = python_parse,
     .libraries = python_libraries,
     .await_library = "python/awaiting",
