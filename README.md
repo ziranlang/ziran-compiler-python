@@ -3,10 +3,17 @@
 The Python host frontend builds independently into `libziran-python.a` and
 exports `python_parse`, the parser session and script-cache entry points listed
 in `package.py`. Syntax comes from `python3 -I -S` on `PATH` at compile time,
-through a cached grammar session. The frontend lowers that syntax to generated
+through a cached grammar session on native Linux. The frontend lowers that syntax to generated
 TypeScript source and parses it with the [TypeScript package](../typescript/),
 which `REQUIRES` declares. Compatibility behavior lives in the generated
 intrinsics, not in the runtime.
+
+The portable compiler invokes the same isolated grammar once per request,
+using the Linux ZX process service with piped source bytes and inherited
+stderr. It needs `python3` at compile time and does not use the native disk
+cache. From the SDK root, run `python3 -B src/compiler/frontends/python/tests/portable.py`
+with `build/ziran-compile` and `spec/zx-spec/build/zx01-check` built to compare
+native and portable output.
 
 Use this compiler checkout and its pinned SDK dependencies, with Git, Python
 3.12+, Make, a GNU11 C compiler, `ar` and `nm` available:

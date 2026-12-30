@@ -12,6 +12,14 @@
 #include "tk.h"
 #include "selectors.h"
 
+#ifdef ZIRAN_COMPILER_ZX
+#include "../../../platform/files.h"
+int compiler_capture_request(char *const argv[], const char *input, size_t length,
+                             ZiranProcessResult *result);
+#elif defined(__linux__)
+#define PYTHON_CHANNEL
+#endif
+
 typedef struct Tree {
   const char *field, *kind, *text;
   size_t offset;
@@ -312,7 +320,7 @@ static const char grammar[] =
     "        warnings.showwarning = warning\n"
     "        parse(data, path)\n"
     "        if warned: print('warning')\n"
-#ifdef __linux__
+#ifdef PYTHON_CHANNEL
     "stream = sys.stdin.buffer\n"
     "for header in stream:\n"
     "    size, length, metadata = map(int, header.split())\n"
@@ -331,9 +339,13 @@ static const char grammar[] =
 #endif
     ;
 
+/* The native syntax cache requires private directories and atomic renames.
+ * Portable builds always pass the current source bytes to the grammar. */
+#ifndef ZIRAN_COMPILER_ZX
 #include "syntax_cache.h"
+#endif
 
-#ifdef __linux__
+#ifdef PYTHON_CHANNEL
 typedef struct ParsedSource {
   PythonCacheEntry cache;
   char *bytes;
@@ -410,14 +422,17 @@ enum PythonRequest { PY_SYNTAX, PY_CODE, PY_STARTUP, PY_MODULE_NAMES };
 
 static Tree *parse_request(Python *p, enum PythonRequest metadata) {
   Source *s = p->source;
+  char *input;
+#ifndef ZIRAN_COMPILER_ZX
   PythonCacheEntry cache = {0};
-  char *input = metadata == PY_SYNTAX ? python_syntax_read(s, &cache) : NULL;
-  size_t length = metadata == PY_SYNTAX || metadata == PY_CODE ? s->length : 0;
+  input = metadata == PY_SYNTAX ? python_syntax_read(s, &cache) : NULL;
   if (input) {
     return decode(p, &input, 0);
   }
+#endif
+  size_t length = metadata == PY_SYNTAX || metadata == PY_CODE ? s->length : 0;
   ZiranProcessResult result = {0};
-#ifdef __linux__
+#ifdef PYTHON_CHANNEL
   /* Request only the exact sources reached by the linker. The two byte
      counts cover paths containing newlines, overlays and encoded sources.
      Names and escaped literals in a reply cannot contain a raw NUL. */
@@ -445,11 +460,21 @@ static Tree *parse_request(Python *p, enum PythonRequest metadata) {
     source_error(s, 0, "Python parser rejected source");
   }
 #else
+  char mode[] = {(char)('0' + metadata), 0};
+#ifdef ZIRAN_COMPILER_ZX
+  char *argv[] = {"python3",       "-I", "-S", "-c", (char *)grammar,
+                  (char *)s->path, mode, NULL};
+  if (compiler_capture_request(argv, s->text, length, &result)) {
+    source_error(s, 0,
+                 "Python frontend requires python3 on PATH and host child process "
+                 "support (error %d)",
+                 errno);
+  }
+#else
   FILE *file = host_stream_input(s->text, length);
   if (!file) {
     source_error(s, 0, "cannot prepare Python input");
   }
-  char mode[] = {(char)('0' + metadata), 0};
   const char *argv[] = {"python3", "-I", "-S", "-c", grammar, s->path, mode, NULL};
   ZiranProcess process = {.argv = argv, .input = file, .capture_output = 1};
   int failed = ziran_process_run(&process, &result);
@@ -457,6 +482,7 @@ static Tree *parse_request(Python *p, enum PythonRequest metadata) {
   if (failed) {
     source_error(s, 0, "Python frontend requires python3 on PATH");
   }
+#endif
   if (result.status) {
     free(result.output);
     source_error(s, 0, "Python parser rejected source");
@@ -464,9 +490,10 @@ static Tree *parse_request(Python *p, enum PythonRequest metadata) {
 #endif
   input = source_text(p->arena, result.output, result.length);
   Tree *tree = decode(p, &input, 0);
+#ifndef ZIRAN_COMPILER_ZX
   /* Never suppress diagnostics on the next build. */
   if (!*input && cache.path) {
-#ifdef __linux__
+#ifdef PYTHON_CHANNEL
     ParsedSource *item = source_alloc(p->arena, sizeof *item);
     *item = (ParsedSource){cache, result.output, result.length, session->pending};
     session->pending = item;
@@ -475,6 +502,7 @@ static Tree *parse_request(Python *p, enum PythonRequest metadata) {
     python_cache_write(p->arena, &cache, result.output, result.length);
 #endif
   }
+#endif
   free(result.output);
   return tree;
 }
@@ -7010,7 +7038,7 @@ static Node *python_parse(Frontend *frontend, Source *source, const char **files
 
 const Language python_language = {
     .parse = python_parse,
-#ifdef __linux__
+#ifdef PYTHON_CHANNEL
     .finish = python_parser_finish,
     .wait = python_parser_wait,
 #endif
