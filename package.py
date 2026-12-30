@@ -17,6 +17,8 @@ EXPORTS = ("python_language", "python_operator_guard")
 # Python lowers to generated TypeScript source parsed by that package.
 REQUIRES = ("typescript",)
 PORTABLE_REQUIRES = REQUIRES
+USES_TREE = True
+USES_JVM = False
 RECORD_PROVIDERS = (ROOT / "library_records.py",)
 
 
