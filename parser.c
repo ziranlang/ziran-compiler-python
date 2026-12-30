@@ -2839,8 +2839,8 @@ int python_operator_guard(const char *name, size_t length, int compare) {
   }
   static const char *const operators[] = {"+",  "-",  "*", "/",  "//", "%",
                                           "==", "!=", "<", "<=", ">",  ">="};
-  for (int i = compare ? ZX_GUARD_EQ : 0; i < (compare ? ZX_GUARD_TRUTH : ZX_GUARD_EQ);
-       i++) {
+  for (int i = compare ? ZX_GUARD_EQ : 0;
+       i <= (compare ? ZX_GUARD_GE : ZX_GUARD_FLOOR_MOD); i++) {
     if (length == strlen(operators[i]) && !memcmp(name, operators[i], length)) {
       return i;
     }
