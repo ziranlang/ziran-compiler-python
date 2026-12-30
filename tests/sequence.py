@@ -1,0 +1,82 @@
+"""Python attributes must not alias the backing array's element count."""
+
+for seq in ([1, 2, 3], (1, 2, 3)):
+    print(hasattr(seq, 'length'), getattr(seq, 'length', 'missing'))
+    try:
+        seq.length = 1
+    except AttributeError as error:
+        print(error)
+    try:
+        setattr(seq, 'length', 0)
+    except AttributeError as error:
+        print(error)
+    try:
+        delattr(seq, 'length')
+    except AttributeError as error:
+        print(error)
+    print(seq)
+
+
+class Items(list):
+    pass
+
+
+items = Items([1, 2, 3])
+items.length = 1
+print(len(items), items.length, getattr(items, 'length'), items.__dict__)
+del items.length
+print(hasattr(items, 'length'), len(items))
+items.__dict__['length'] = 4
+print(len(items), items.length)
+items.__dict__ = {'length': 9}
+print(items[2], len(items), items.length)
+
+
+class Counts:
+    @property
+    def length(self):
+        return len(self) + 7
+
+
+class Mixed(Counts, list):
+    @property
+    def length(self):
+        return super().length * 2
+
+
+mixed = Mixed([1, 2, 3])
+print(mixed.length, len(mixed))
+try:
+    mixed.length = 0
+except AttributeError as error:
+    print(error)
+
+
+class Slot(list):
+    __slots__ = ('length',)
+
+
+class Closed(list):
+    __slots__ = ()
+
+
+slot = Slot([1, 2])
+slot.length = 0
+print(len(slot), slot.length)
+del slot.length
+print(hasattr(slot, 'length'))
+closed = Closed([1])
+try:
+    closed.length = 0
+except AttributeError as error:
+    print(error)
+print(len(closed))
+
+
+class Pair(tuple):
+    def length(self):
+        return len(self) * 5
+
+
+pair = Pair([1, 2])
+print(pair.length(), getattr(pair, 'length')())

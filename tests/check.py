@@ -16,6 +16,7 @@ def cpython_output(package, output, filename="main.py"):
 
 FIXTURES = (
     ("python-frontend", "tests/main.py", cpython_output),
+    ("python-sequence", "tests/sequence.py", lambda p, o: cpython_output(p, o, "sequence.py")),
     ("python-output", "tests/output.py", lambda p, o: cpython_output(p, o, "output.py")),
     ("python-references", "tests/references.py", lambda p, o: cpython_output(p, o, "references.py")),
 )
