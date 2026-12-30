@@ -41,10 +41,15 @@ static const char getattr_source[] =
     "\"__iter__\", \"__reversed__\", \"__len__\", \"__eq__\", \"__or__\", \"__ror__\", "
     "\"__ior__\", \"__repr__\", \"fromkeys\"].includes(name)) return "
     "$readAttribute(x,name,'dict',$method);\n"
+    /* Builtin storage inherits JS methods. Python attributes explicitly
+     * assigned to an instance or function still win. */
+    "    const inherited = x != null && Object.hasOwn(Object.prototype, name) &&\n"
+    "      (typeof x === 'function' || $builtinKind(x) !== undefined) &&\n"
+    "      !Object.hasOwn(x, name);\n"
     "    const hidden = typeof x === 'function' && "
     "['name','length','prototype','call','apply','bind'].includes(name) &&\n"
     "      x.$members == null;\n"
-    "    if (x != null && !hidden) {\n"
+    "    if (x != null && !hidden && !inherited) {\n"
     "      const value = $zxAttribute(x, name);\n"
     "      if (value !== undefined) return value;\n"
     "    }\n"
