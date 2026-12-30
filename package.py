@@ -6,7 +6,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 COMPILER = ROOT.parents[1]
 NAME = "python"
-CORE_CONTRACT = 1
+CORE_CONTRACT = 2
 MAKE_PREFIX = "PYTHON_FRONTEND"
 ARCHIVE = "libziran-python.a"
 UNITS = (
