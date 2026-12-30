@@ -180,7 +180,7 @@ static int python_c99_types(Frontend *f, SourceModule *types) {
 
 /* NUL-terminated relative paths and fixed-width source hashes, then an empty
    name. Tie the entire list to the image in a single atomic cache write. */
-int python_script_inputs(Frontend *f, PythonScript *script) {
+static int python_script_inputs(Frontend *f, ScriptCache *script) {
   Source *source = &script->source;
   const char *dir = source->path;
   size_t prefix = (size_t)(strrchr(dir, '/') - dir) + 1;
@@ -295,7 +295,7 @@ static int unchanged_input(const char *path, const char *expected) {
 /* Publish only after a matching warning-free parse. An image hit already
    proves that condition for the same source bytes, grammar, interpreter and
    compiler. The syntax tree can be evicted independently of the image. */
-static int script_entry(PythonScript *script, PythonCacheEntry *cache, int publish) {
+static int script_entry(ScriptCache *script, PythonCacheEntry *cache, int publish) {
   Source *source = &script->source;
   PythonCacheEntry syntax = {0};
   if (!script->compiler_root || *script->compiler_root != '/' ||
@@ -328,7 +328,7 @@ static int script_entry(PythonScript *script, PythonCacheEntry *cache, int publi
   return 1;
 }
 
-CompilerImage python_read_script(PythonScript *script) {
+static CompilerImage python_read_script(ScriptCache *script) {
   Source *source = &script->source;
   PythonCacheEntry cache = {0};
   CompilerImage empty = {0};
@@ -386,7 +386,7 @@ CompilerImage python_read_script(PythonScript *script) {
   return (CompilerImage){(unsigned char *)bytes, length, length};
 }
 
-void python_write_script(PythonScript *script, CompilerImage image) {
+static void python_write_script(ScriptCache *script, CompilerImage image) {
   Source *source = &script->source;
   PythonCacheEntry cache = {0};
   if (!script_entry(script, &cache, 1)) {

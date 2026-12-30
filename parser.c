@@ -7090,6 +7090,11 @@ static const char *python_record_layout(const char *first, const char *second) {
 }
 
 const Language python_language = {
+#ifndef ZIRAN_COMPILER_ZX
+    .read_script = python_read_script,
+    .script_inputs = python_script_inputs,
+    .write_script = python_write_script,
+#endif
     .record_layout = python_record_layout,
     .record_prefix = python_record_prefix,
     .parse = python_parse,
