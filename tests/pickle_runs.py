@@ -191,3 +191,16 @@ for mode, values in [('grow', [1, 2, 3]), ('shrink', [1, 2, 3]), ('dict', {1: 0,
         print(mode, pickle.loads(stream.getvalue()))
     except RuntimeError as error:
         print(mode, error)
+
+# Mixed-width integer chunks may end at a frame boundary or a noninteger.
+words = [-2147483648, -1, 0, 1, 255, 256, 65535, 65536, 2147483647]
+for protocol in (1, 2, 4, 5):
+    for size in (15, 16, 17, 255):
+        values = (words * 30)[:size] + [True, -0.0, 1.5, 2**31, -(2**31)-1, None]
+        packet = pickle.dumps(values, protocol)
+        print(packet, pickle.loads(packet) == values)
+for size in (65520, 65525, 65530):
+    values = [b'a' * size, words * 7]
+    packet = pickle.dumps(values, 5)
+    print(len(packet), pickle.loads(packet) == values, packet[-280:],
+          [(arg, pos) for op, arg, pos in read_ops(packet) if op.name == 'FRAME'])
