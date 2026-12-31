@@ -55,6 +55,7 @@ static const char decimal_source[] =
     "    let index = 0;\n"
     "    const step = unpack && {done: false, value: [null, false]};\n"
     "    return {\n"
+    "      $rowWidth: 2,\n"
     "      [Symbol.iterator]() { return this; },\n"
     "      next() {\n"
     "        if (index >= signalKeys.length) return {done: true};\n"

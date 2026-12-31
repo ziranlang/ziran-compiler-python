@@ -3559,22 +3559,50 @@ static int flat_iteration_width(Python *p, Tree *to) {
   return count;
 }
 
-/* Only these targets consume the row itself before advancing the iterator. */
-static void end_iteration_source(Python *p, Tree *to) {
-  emit(p, flat_iteration_width(p, to) >= 0 ? ",'rows')){" : ")){");
+/* A private fixed-width producer guarantees every row has the advertised
+   number of slots. Test once per loop, preserving ordinary unpacking for
+   arbitrary sources and even for a fixed producer of the wrong width. */
+static void iteration_loop(Python *p, Tree *source, Tree *to, unsigned id,
+                           int protect) {
+  int width = flat_iteration_width(p, to);
+  if (width >= 0 || protect) {
+    emit(p, "const $source%u=$iter(", id);
+  } else {
+    emit(p, "for(const $tmp%u of $iter(", id);
+  }
+  if (source) {
+    iteration_source(p, source);
+  } else {
+    emit(p, "$outer");
+  }
+  if (width < 0 && !protect) {
+    emit(p, ")){");
+    return;
+  }
+  if (width >= 0) {
+    emit(p, ",'rows'),$fixed%u=$source%u.$rowWidth===%d;", id, id, width);
+  } else {
+    emit(p, ");");
+  }
+  /* The outer iterator is acquired before entering the generator. */
+  emit(p, "%sfor(const $tmp%u of $source%u){", protect ? "try{" : "", id, id);
 }
 
-static void iteration_target(Python *p, Tree *to, unsigned id) {
+static void iteration_target(Python *p, Tree *to, unsigned id, int from_iter) {
   int count = flat_iteration_width(p, to);
   if (count < 0) {
     assign(p, to, id);
     return;
   }
   Tree *items = field(to, "elts");
+  emit(p, "const $row%u=", id);
+  if (from_iter) {
+    emit(p, "$fixed%u||", id);
+  }
   emit(p,
-       "const $row%u=Array.isArray($tmp%u)&&$tmp%u.length===%d&&"
+       "Array.isArray($tmp%u)&&$tmp%u.length===%d&&"
        "!('__iter__' in $tmp%u)?$tmp%u:$unpack($tmp%u,%d,-1);",
-       id, id, id, count, id, id, id, count);
+       id, id, count, id, id, id, count);
   int index = 0;
   for (Tree *item = items; item; item = more(item)) {
     target(p, item);
@@ -3594,6 +3622,9 @@ static void comp(Python *p, Tree *n, const PyConsumer *consumer) {
   int waits = !generator && suspends(p, n);
   /* A traceback names a generator, also where its consumer runs it in place. */
   int named = consumer && !waits && p->names_traces;
+  /* Collectors cannot call user code until the generator has finished.
+     A StopIteration inside the producer must become a RuntimeError. */
+  int collecting = consumer && listed(" list tuple sorted join ", consumer->name);
   emit(p, generator && p->generator_state ? "$generatorState.mark((function*("
           : generator                     ? "$generatorTypes.mark((function*("
           : waits && resumable(p)         ? "(yield* (function*("
@@ -3643,22 +3674,13 @@ static void comp(Python *p, Tree *n, const PyConsumer *consumer) {
     unsigned id = g == first && bounds ? outer_id : ++p->serial;
     if (arity) {
       int guards = range_bounds(p, args, arity, id, g == first);
-      if (g == first && consumer == &join_items) {
+      if (g == first && collecting) {
         emit(p, "try{");
       }
       range_loop(p, arity, id, guards);
-    } else if (g == first && consumer == &join_items) {
-      /* Acquiring the outer iterator happens before entering the generator. */
-      emit(p, "const $source=$iter($outer%s);try{for(const $tmp%u of $source){",
-           flat_iteration_width(p, field(g, "target")) >= 0 ? ",'rows'" : "", id);
     } else {
-      emit(p, "for(const $tmp%u of $iter(", id);
-      if (g == first) {
-        emit(p, "$outer");
-      } else {
-        iteration_source(p, iter);
-      }
-      end_iteration_source(p, field(g, "target"));
+      iteration_loop(p, g == first ? NULL : iter, field(g, "target"), id,
+                     g == first && collecting);
     }
     Tree *to = field(g, "target");
     if (is(to, "Name")) {
@@ -3673,7 +3695,7 @@ static void comp(Python *p, Tree *n, const PyConsumer *consumer) {
       for (Binding *b = shared ? NULL : own.bindings; b; b = b->next) {
         emit(p, "let $v_%s;", b->name);
       }
-      iteration_target(p, to, id);
+      iteration_target(p, to, id, !arity);
     }
     collect(p, field(g, "target"));
     if (shared && p->uses_cells) {
@@ -3716,7 +3738,7 @@ static void comp(Python *p, Tree *n, const PyConsumer *consumer) {
   for (Tree *g = first; g; g = more(g)) {
     emit(p, "}");
   }
-  if (consumer == &join_items) {
+  if (collecting) {
     /* The outer expression is evaluated by the caller, outside the generator. */
     emit(p, "}catch($e){if($matches($e,$errors.types.StopIteration))"
             "throw $exception($errors.types.RuntimeError('generator raised "
@@ -4862,6 +4884,7 @@ static void loop_statement(Python *p, Tree *n, unsigned id) {
       emit(p, ")){");
     }
   } else {
+    int from_iter = 0;
     if (is(n, "AsyncFor")) {
       emit(p, "const $ait%u=", id);
       expr(p, field(n, "iter"));
@@ -4885,11 +4908,10 @@ static void loop_statement(Python *p, Tree *n, unsigned id) {
            "if($err.kind==='StopAsyncIteration')break;throw $err;}",
            id, wait_operator(p), id);
     } else if (!counted_range(p, n, id)) {
-      emit(p, "for(const $tmp%u of $iter(", id);
-      iteration_source(p, field(n, "iter"));
-      end_iteration_source(p, field(n, "target"));
+      from_iter = 1;
+      iteration_loop(p, field(n, "iter"), field(n, "target"), id, 0);
     }
-    iteration_target(p, field(n, "target"), id);
+    iteration_target(p, field(n, "target"), id, from_iter);
   }
   block(p, field(n, "body"));
   emit(p, "}");

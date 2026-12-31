@@ -783,7 +783,7 @@ static const char pickle_source[] =
     "    // step and let the stream decoder handle variable fields and diagnostics.\n"
     "    const stop = ops[46], step = {done: false, value: null};\n"
     "    const row = unpack && [null, null, null];\n"
-    "    return {next: advance, [Symbol.iterator]() { return this; }};\n"
+    "    return {$rowWidth: 3, next: advance, [Symbol.iterator]() { return this; }};\n"
     "    function advance() {\n"
     "      if (step.value && step.value[0] === stop) {\n"
     "        step.done = true;\n"

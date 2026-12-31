@@ -2811,7 +2811,7 @@ static const struct {
      "}\n"
      "$loopSources.set($enumerate, (...args) => {\n"
      "  const it = $numbered(...args);\n"
-     "  return {[Symbol.iterator]() { return it; }};\n"
+     "  return {$rowWidth: 2, [Symbol.iterator]() { return it; }};\n"
      "});\n"
      "$enumerate.__name__ = 'enumerate';\n"},
     {"$zip",

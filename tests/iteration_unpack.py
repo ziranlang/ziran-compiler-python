@@ -276,3 +276,25 @@ try:
     ''.join(x for x in NoIterator())
 except StopIteration as error:
     print(error)
+
+try:
+    sorted(stop() for i in range(1))
+except RuntimeError as error:
+    print(error)
+try:
+    sorted(x for x in NoIterator())
+except StopIteration as error:
+    print(error)
+try:
+    print([x for x, y, z in enumerate(['one'])])
+except ValueError as error:
+    print(error)
+print([(i, j, x) for i, row in enumerate([[1], [2, 3]]) for j, x in enumerate(row)])
+try:
+    list(stop() for x in (1,))
+except RuntimeError as error:
+    print(error)
+try:
+    tuple(stop() for x in (1,))
+except RuntimeError as error:
+    print(error)
