@@ -200,6 +200,12 @@ static const struct {
     {"$makeTrans", make_trans_source},
     {"$bytesMakeTrans", bytes_make_trans_source},
     {"$editBytes", edit_bytes_source},
+    {"$extendBytes",
+     "function $extendBytes(x, items) {\n"
+     "  const data = x.$data, start = data.length;\n"
+     "  $resizeBytes(x, start + items.length);\n"
+     "  for (let i = 0; i < items.length; i++) data[start + i] = items[i];\n"
+     "}\n"},
     {"$resizeBytes", "function $resizeBytes(x, size) {\n"
                      "  if (x.$exports && size !== x.$count)\n"
                      "    throw $errors.types.BufferError('Existing exports of data: "
@@ -1577,6 +1583,15 @@ static const struct {
      "function $inplace(op,a,b) {\n"
      "  if (typeof a === 'number') return $binary(op, a, b);\n"
      "  if (a?.$buffer && !a.$view && (op === '+' || op === '*')) {\n"
+     "    // In-place concatenation exports its right operand until the resize.\n"
+     "    // Unlike extend(), a nonempty self-concatenation cannot resize.\n"
+     "    if (op === '+' && a === b && a.$count)\n"
+     "      throw $errors.types.BufferError('Existing exports of data: object cannot "
+     "be re-sized');\n"
+     "    if (op === '+' && b instanceof Uint8Array) {\n"
+     "      $extendBytes(a, b);\n"
+     "      return a;\n"
+     "    }\n"
      "    const result = $binary(op, a, b);\n"
      "    $resizeBytes(a, result.$count);\n"
      "    if (a.$data.length !== result.$count) a.$data = result.$data;\n"
