@@ -519,10 +519,6 @@ static Tree *parse_request(Python *p, enum PythonRequest metadata) {
   return tree;
 }
 
-static Tree *parse_tree(Python *p) {
-  return parse_request(p, PY_SYNTAX);
-}
-
 static int is(Tree *n, const char *kind) {
   return n && !strcmp(n->kind, kind);
 }
@@ -671,6 +667,70 @@ static void bind_name(Python *p, const char *name, int outer) {
 
 static int function(Tree *n) {
   return is(n, "FunctionDef") || is(n, "AsyncFunctionDef") || is(n, "Lambda");
+}
+
+/* Resolve private identifiers before collecting bindings. The class body
+ * establishes a new prefix, but its bases and decorators use the outer one.
+ * Keep the source spelling on definition nodes for __name__ and tracebacks. */
+static void private_names(Python *p, Tree *n, const char *prefix) {
+  int cls = is(n, "ClassDef");
+  const char *body = cls ? text(n, "name") : prefix;
+  while (*body == '_') {
+    body++;
+  }
+  for (Tree *v = n->child; v; v = v->next) {
+    if (v->child) {
+      private_names(p, v, cls && !strcmp(v->field, "body") ? body : prefix);
+      continue;
+    }
+    const char *name = v->text;
+    if (!*prefix || strncmp(name, "__", 2)) {
+      continue;
+    }
+    size_t len = strlen(name);
+    if (!strcmp(name + len - 2, "__") || strchr(name, '.')) {
+      continue;
+    }
+    int definition = (cls || function(n)) && !strcmp(v->field, "name");
+    int import = is(n, "alias") && !strcmp(v->field, "name") && !field(n, "asname");
+    if (!(definition || import || (is(n, "alias") && !strcmp(v->field, "asname")) ||
+          (is(n, "Name") && !strcmp(v->field, "id")) ||
+          (is(n, "Attribute") && !strcmp(v->field, "attr")) ||
+          (is(n, "arg") && !strcmp(v->field, "arg")) ||
+          ((is(n, "ExceptHandler") || is(n, "MatchAs") || is(n, "MatchStar")) &&
+           !strcmp(v->field, "name")) ||
+          (is(n, "MatchMapping") && !strcmp(v->field, "rest")) || is(n, "Global") ||
+          is(n, "Nonlocal"))) {
+      continue;
+    }
+    size_t size = strlen(prefix) + len + 2;
+    char *binding = source_alloc(p->arena, size);
+    snprintf(binding, size, "_%s%s", prefix, name);
+    if (definition) {
+      n->text = name;
+    }
+    if (import) {
+      /* Keep the module spelling intact and give it a local alias. */
+      Tree *alias = source_alloc(p->arena, sizeof *alias);
+      *alias = *v;
+      alias->field = "asname";
+      v->next = alias;
+      v = alias;
+    }
+    v->text = binding;
+  }
+}
+
+static const char *definition_name(Tree *n) {
+  return n->text && *n->text ? n->text : text(n, "name");
+}
+
+static Tree *parse_tree(Python *p) {
+  Tree *root = parse_request(p, PY_SYNTAX);
+  if (root) {
+    private_names(p, root, "");
+  }
+  return root;
 }
 
 static int yields(Tree *body) {
@@ -4156,9 +4216,9 @@ static void plain_qualified(Python *p, Tree *n) {
   while (depth--) {
     emit(p, "%s.<locals>.",
          is(definitions[depth], "Lambda") ? "<lambda>"
-                                          : text(definitions[depth], "name"));
+                                          : definition_name(definitions[depth]));
   }
-  emit(p, "%s()", is(n, "Lambda") ? "<lambda>" : text(n, "name"));
+  emit(p, "%s()", is(n, "Lambda") ? "<lambda>" : definition_name(n));
 }
 
 /* A package can call the function with any number of values. Python's own errors. */
@@ -4205,7 +4265,7 @@ static void traced_name(Python *p, Tree *n) {
       "null",      "package",  "private", "protected",  "public",    "static",
       "super",     "switch",   "this",    "throw",      "true",      "typeof",
       "undefined", "var",      "void",    "implements"};
-  const char *name = is(n, "Lambda") ? "lambda" : text(n, "name");
+  const char *name = is(n, "Lambda") ? "lambda" : definition_name(n);
   int taken = *name >= 'A' && *name <= 'Z';
   for (size_t i = 0; i < sizeof reserved / sizeof *reserved; i++) {
     taken |= !strcmp(name, reserved[i]);
@@ -4360,7 +4420,7 @@ static void define(Python *p, Tree *n, int method) {
     expr(p, dec);
     emit(p, "(");
   }
-  const char *own_name = lambda ? "<lambda>" : text(n, "name");
+  const char *own_name = lambda ? "<lambda>" : definition_name(n);
   const char *outer_name = p->outer_name;
   if (p->uses_names) {
     emit(p, "(($fn)=>{$fn.$pythonFunction=true;");
@@ -4408,7 +4468,7 @@ static void define(Python *p, Tree *n, int method) {
            n->offset);
     } else if (p->names_traces) {
       emit(p, "$generatorLines[%u]='%s',", line_at(p->source, n->offset),
-           lambda ? "<lambda>" : text(n, "name"));
+           lambda ? "<lambda>" : definition_name(n));
     }
     emit(p, "(...$params)=>%s.mark($gen(...$params)",
          p->generator_state ? "$generatorState" : "$generatorTypes");
@@ -4759,7 +4819,7 @@ static int annotated_members(Tree *n) {
  * store their names in $nsN. A class body inside a function sees the variables of the
  * function, and methods don't see the names of the body. */
 static void class_def(Python *p, Tree *n, const char *variable) {
-  const char *name = text(n, "name");
+  const char *name = definition_name(n);
   Tree *bases = field(n, "bases"), *body = field(n, "body");
   Tree *option = field(n, "keywords"), *params = field(n, "type_params");
   /* Decorators are read first and applied last, from the inside out. */
