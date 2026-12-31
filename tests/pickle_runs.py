@@ -146,3 +146,17 @@ for packet in (b'(.', b'(2.', b'K\x01(\x85.', b'1.', b't.', b'0.'):
         pickle.loads(packet)
     except pickle.UnpicklingError as error:
         print(packet, str(error))
+
+# Signed lengths, empty coefficients and truncated LONG fields at nonzero offsets.
+for packet in (b'\x8b\xff\xff\xff\xff.', b'\x8b\x03\0\0\0\1', b'\x8a\x03\x02', b'\x8b\x01\0'):
+    try:
+        pickle.loads(packet)
+    except pickle.UnpicklingError as error:
+        print(error)
+    try:
+        list(read_ops(packet))
+    except ValueError as error:
+        print(error)
+for size in (0, 1, 5, 6, 7, 11, 12, 13, 17, 18, 19, 255):
+    packet = b'\x80\x04\x8a' + bytes([size]) + b'\xff' * size + b'.'
+    print(pickle.loads(packet), pickle.load(BytesIO(packet)), list(read_ops(packet))[1][1:])
