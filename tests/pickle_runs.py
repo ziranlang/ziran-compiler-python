@@ -17,3 +17,14 @@ for bits in (31, 32, 39, 40, 63, 64, 95, 96, 127, 128, 2039, 2040, 2047, 2048):
     for x in (n - 1, n, -n, -n - 1):
         data = pickle.dumps(x, 4)
         print(len(data), data[:18], data[-7:], pickle.loads(data) == x)
+
+# A telemetry record with signed readings, a shared calibration and raw data.
+calibration = [0, 255, 256, 65535, 65536, -2147483648, 2147483647, -1]
+readings = calibration * 160 + [b'raw', None, False] + calibration
+record = [calibration, readings, calibration]
+for proto in (1, 2, 4, 5):
+    data = pickle.dumps(record, proto)
+    decoded = pickle.loads(data)
+    print(len(data), decoded == record, decoded[0] is decoded[2])
+    print([(op.name, pos) for op, arg, pos in pickletools.genops(data)
+           if op.name in ('BINGET', 'APPENDS', 'STOP')])
