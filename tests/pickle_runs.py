@@ -337,3 +337,18 @@ first[0].append(8)
 for i in range(4):
     other = pickle.loads(packet)
     print(len(other[0]), other[0] is other[1], other[0][0] is other[0], other[0] is first[0])
+
+# A scalar can end before trailing bytes or continue into another operation.
+# Reading the same bytearray after mutation must use its new value.
+for payload in (b'N.', b'\x88.', b'\x89.', b'K\xff.', b'M\xff\xff.',
+                b'J\0\0\0\x80.', b'\x8a\0.', b'\x8b\x01\0\0\0\xff.', b'K\x01K\x02\x86.'):
+    framed = b'\x80\x05\x95' + bytes([len(payload)]) + b'\0' * 7 + payload
+    for packet in (payload, framed, framed + b'K\x03.', framed[:-1], b'\x80\x06' + payload):
+        try:
+            print(pickle.loads(packet))
+        except (ValueError, pickle.UnpicklingError, EOFError) as error:
+            print(type(error).__name__, error)
+packet = bytearray(b'K\0.')
+for n in (0, 1, 128, 255):
+    packet[1] = n
+    print(pickle.loads(packet))
