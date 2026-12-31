@@ -146,6 +146,9 @@ static _Noreturn void run_place(Python *p, Tree *n) {
 /* Explicit loops also need selectors, descriptor handling and loop policies.
  * Keep ordinary coroutine programs independent of those dependencies. */
 static const char *const loop_exports[] = {"Task",
+                                           "create_eager_task_factory",
+                                           "eager_task_factory",
+                                           "wrap_future",
                                            "BaseEventLoop",
                                            "Server",
                                            "SelectorEventLoop",
