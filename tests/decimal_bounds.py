@@ -276,3 +276,16 @@ try:
 except TypeError as error:
     print(error)
 print(Decimal.shift(v, other=1, context=c), v.shift(other=1, context=c))
+
+# Truncating a mantissa to the working precision must enclose every suffix.
+# Exercise both orders of reuse of the same short and long prefix.
+for precision in (2, 9, 28):
+    c = Context(prec=precision, Emin=-5, Emax=5, clamp=1)
+    c.clear_traps()
+    for prefix in ('1.23456789012345678901234567890123456789', '1.99999', '2.00001', '0.99', '9.99999'):
+        head = prefix[:precision + 9].ljust(precision + 9, '0')
+        for text in (head, head + '0' * 900 + '1', head + '9' * 901, head):
+            x = Decimal(text)
+            c.clear_flags()
+            print(c.ln(x), c.log10(x), c.exp(x), c.exp(Decimal('-' + text)),
+                  sorted(k.__name__ for k, v in c.flags.items() if v))
