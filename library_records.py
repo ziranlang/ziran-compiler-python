@@ -21,8 +21,23 @@ COMMON = ('dictionary exception_registry printable floats strings string_methods
 CODECS = ' codecs exceptions format builtin_io edge'
 
 
+# A program imports either strings.c or string_methods.c. Exercise the other
+# choice first so the main probe still owns all shared records in its layout.
+INDEX = "s = 'abc'\nprint(s[1])"
+METHOD = "s = ' abc '\nprint(s.strip()[1])"
+ALTERNATE = {
+    'python': 'import os\n' + INDEX,
+    'dictionary': INDEX,
+    'buffers': 'print(bytearray([1]))\n' + METHOD,
+    'formatted': 'print(bytearray([1]))\nimport json\n' + INDEX,
+    'codecs': 'import codecs\n' + INDEX,
+    'struct': 'import struct\n' + METHOD,
+}
+
+
 def group(name, probe, units):
-    return {name + '.py': probe}, {name + '-' + unit: SOURCES[unit] for unit in units.split()}
+    probes = {name + '_text.py': ALTERNATE[name], name + '.py': probe}
+    return probes, {name + '-' + unit: SOURCES[unit] for unit in units.split()}
 
 
 GROUPS = {
@@ -33,10 +48,10 @@ GROUPS = {
                     ' '.join(unit for unit in SOURCES if unit != 'formatter')),
     'python-dictionary': group('dictionary', 'import math\nprint(math.sqrt(3), [1,2][1:])',
                                COMMON + ' edge special_math slices'),
-    'python-buffers': group('buffers', 'print(bytearray([1]))', COMMON + ' buffers'),
+    'python-buffers': group('buffers', 'print(bytearray([1]))', COMMON + ' buffers edge slices'),
     'python-format': group('formatted', 'import math\nprint("{}".format(1), math.sqrt(3))',
-                           COMMON + CODECS + ' special_math formatter slices'),
+                           COMMON + CODECS + ' special_math formatter slices reflect json_strings json_errors reader'),
     'python-codecs': group('codecs', 'import json\nprint(json.dumps([1]))',
-                           COMMON + CODECS + ' json_strings json_errors reader reflect'),
-    'python-struct': group('struct', 'import struct\nprint(struct.pack("i", 1))', COMMON + ' struct'),
+                           COMMON + CODECS + ' json_strings json_errors reader reflect slices'),
+    'python-struct': group('struct', 'import struct\nprint(struct.pack("i", 1))', COMMON + ' struct edge slices exceptions'),
 }
