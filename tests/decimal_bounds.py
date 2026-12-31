@@ -174,3 +174,16 @@ for precision in (1, 4, 12):
         x = Decimal(text)
         for shift in (-precision, -1, 0, 1, precision):
             print(c.rotate(x, shift), c.shift(x, shift))
+
+# Calls through the class still validate the receiver. Bound methods keep
+# the original context and see changes made after extraction.
+c = Context(prec=3)
+r = c.sqrt
+v = Decimal('2')
+print(c.sqrt(v), Decimal.sqrt(v, c), r(v))
+c.prec = 7
+print(c.sqrt(v), Decimal.sqrt(v, context=c), r(v))
+try:
+    Decimal.sqrt(2)
+except TypeError as error:
+    print(error)
