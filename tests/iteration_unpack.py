@@ -85,3 +85,20 @@ print([i for i, x in enumerate(choices) if x is not None and x in ('no', 'no', '
 print([i for i, x in enumerate(choices) if x not in ('yes', 'no')])
 print([i for i, x in enumerate(choices) if x is None])
 print([i for i, x in enumerate(choices) if x == 'no'])
+
+# The starred result is a fresh list even when it receives the whole input.
+for row in ([1, 2, 3, 4], (1, 2), Row([8, 9]), 'ab'):
+    *whole, = row
+    *prefix, last = row
+    first, *suffix = row
+    first, *middle, last = row
+    whole.append('extra')
+    print(list(row), whole, prefix, suffix, middle, first, last)
+for size in (2, 3, 1000):
+    *prefix, penultimate, last = iter(range(size))
+    print(len(prefix), prefix[:2], penultimate, last)
+for seq in ([], [1], iter([1])):
+    try:
+        left, *middle, right = seq
+    except ValueError as error:
+        print(error)
