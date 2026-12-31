@@ -375,6 +375,14 @@ static void read_imports(Python *p, Tree *n) {
       read_imports(p, field(n, "orelse"));
       continue;
     }
+    /* Implicit integer conversions can issue a deprecation even without an
+     * import of warnings. Link its lazy loader for user-defined index hooks. */
+    if ((function(n) && !strcmp(text(n, "name"), "__index__")) ||
+        (is(field(n, "ctx"), "Store") &&
+         ((is(n, "Name") && !strcmp(text(n, "id"), "__index__")) ||
+          (is(n, "Attribute") && !strcmp(text(n, "attr"), "__index__"))))) {
+      read_module(p, "warnings");
+    }
     if (is(n, "Name") && is(field(n, "ctx"), "Load")) {
       p->site_builtins |= site_builtin(text(n, "id"));
     }
