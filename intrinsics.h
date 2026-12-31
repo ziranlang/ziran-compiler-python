@@ -1427,16 +1427,18 @@ static const struct {
      "}\n"},
     {"$character",
      "function $character(text, i) {\n"
+     "  const original = i;\n"
      "  if (typeof i === 'boolean') i = Number(i);\n"
-     "  else if (i != null && typeof i.__index__ === 'function') i = i.__index__();\n"
+     "  else if (i != null && typeof i.__index__ === 'function')\n"
+     "    i = $integerResult(i.__index__(), '__index__');\n"
      "  if ((typeof i !== 'number' && typeof i !== 'bigint') || $isFloat(i))\n"
-     "    throw $TypeError(\"string indices must be integers, not '\" +\n"
-     "                     $typeName(i) + \"'\");\n"
-     "  const all = $stringAPI.characters(text), at = i < 0 ? Number(i) + all.length : "
-     "Number(i);\n"
-     "  if (at < 0 || at >= all.length) throw $IndexError('string index out of "
-     "range');\n"
-     "  return all[at];\n"
+     "    throw $TypeError(\"string indices must be integers, not '\" + $typeName(i) + "
+     "\"'\");\n"
+     "  if (!Number.isSafeInteger(i) &&\n"
+     "      (i < -9223372036854775808n || i > 9223372036854775807n))\n"
+     "    throw $IndexError(\"cannot fit '\" + $typeName(original) + \"' into an "
+     "index-sized integer\");\n"
+     "  return $stringAPI.scalarAt(text, Number(i));\n"
      "}\n"},
     {"$get",
      "function $get(a, i) {\n"

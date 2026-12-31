@@ -114,3 +114,26 @@ for data in (payload, buffer):
         data.find(300, 1.0)
     except TypeError as error:
         print(error)
+
+# Index from either end across astral characters and explicit surrogate boundaries.
+for text in ('', 'a🐍b🍋', chr(0xd800) + chr(0xdc00) + chr(0xffff), 'e\u0301'):
+    print([ord(text[i]) for i in range(-len(text), len(text))])
+    for i in (-len(text) - 1, len(text)):
+        try:
+            print(text[i])
+        except IndexError as error:
+            print(error)
+
+class StringIndex:
+    def __init__(self, value):
+        self.value = value
+
+    def __index__(self):
+        return self.value
+
+
+for index in (True, StringIndex(-2), StringIndex('a'), StringIndex(2**100), -2**63, 2**63):
+    try:
+        print('abc'[index])
+    except (IndexError, TypeError) as error:
+        print(error)
