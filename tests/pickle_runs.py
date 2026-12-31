@@ -304,3 +304,16 @@ for pad in (65410, 65487, 65520):
     packet = pickle.dumps(values, 5)
     print(len(packet), pickle.loads(packet) == values,
           [(a, pos) for op, a, pos in read_ops(packet) if op.name == 'FRAME'])
+
+# Empty, negative, truncated and complete variable-width scalar fields.
+for packet in (b'\x8a\0.', b'\x8b\0\0\0\0.', b'\x8a\x01\x80.', b'\x8b\x01\0\0\0\xff.',
+               b'\x8a\x03\x01', b'\x8b\xff\xff\xff\xff.', b'\x8b\x01\0', b'C\x03xy',
+               b'C\0.', b'](C\x02xyq\x01\x8a\x01\xffh\x01e.'):
+    try:
+        print(pickle.loads(packet))
+    except pickle.UnpicklingError as error:
+        print(error)
+packet = bytearray(b'C\x03abc.')
+value = pickle.loads(packet)
+packet[2] = 90
+print(value, pickle.loads(packet))
