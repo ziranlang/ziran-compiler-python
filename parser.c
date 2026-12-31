@@ -4373,7 +4373,8 @@ static void define(Python *p, Tree *n, int method) {
     emit(p, "(($fn,$annotations)=>{$fn.__annotations__=$annotations;return $fn;})(");
   }
   if (generator && async) {
-    emit(p, "(($gen)=>(...$params)=>$asyncGenerator($gen,$params");
+    emit(p, "(($gen)=>(...$params)=>$asyncGenerator($gen,$params,%s",
+         p->asyncio_events ? "()=>$lib_asyncio.Future._running_loop" : "null");
     if (p->uses_code && !p->module->library) {
       emit(p, ",$codes%u.get(%zu)", p->module->id, n->offset);
       if (p->async_frames) {
