@@ -26,3 +26,20 @@ try:
     c.log10(Decimal('72.5'))
 except Inexact:
     print(c.flags[Inexact])
+
+# Reprice a cash flow at changing precision, then tighten the allowed range.
+rate = Decimal('-0.0425')
+principal = Decimal('12500.00')
+c.clear_traps()
+for precision in (6, 18, 9, 6):
+    c.prec = precision
+    c.clear_flags()
+    discount = c.exp(rate)
+    print(c.multiply(principal, discount), c.ln(discount), c.Etiny(), c.Etop())
+    print(c.next_minus(discount), c.next_plus(discount), c.flags[Inexact])
+for limit in (2, 6, 12, 2):
+    c.Emin = -limit
+    c.Emax = limit
+    c.clear_flags()
+    print(c.exp(Decimal('-25')), c.exp(Decimal('25')), c.Etiny(), c.Etop())
+    print(sorted(k.__name__ for k, v in c.flags.items() if v))
