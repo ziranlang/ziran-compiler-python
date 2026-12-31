@@ -141,6 +141,19 @@ with tempfile.TemporaryDirectory(prefix='python-linking-') as temp:
         assert (b'_xmlrpc_transport' in image.read_bytes()) == transport, body
         assert run('build/ziran-run', image) == run(sys.executable, '-I', program), body
 
+    # File-only imports share the ordinary module. A registry read or an
+    # escaped module must still initialize the archive implementations.
+    for body, archives in [
+            ('import shutil as fs\nfrom shutil import copy\nprint(fs.copy is copy)', False),
+            ('from shutil import Error\nprint(issubclass(Error, OSError))', False),
+            ('import shutil as fs\nprint(sorted(name for name, _ in fs.get_archive_formats()))', True),
+            ('import shutil\nother = shutil\nprint(other.RegistryError.__module__)', True),
+            ('from shutil import copy, ReadError\nprint(ReadError.__module__)', True)]:
+        program.write_text(body + '\n')
+        size(program)
+        assert (b'_shutil_archive' in image.read_bytes()) == archives, body
+        assert run('build/ziran-run', image) == run(sys.executable, '-I', program), body
+
     hello = size('examples/hello-window/main.py')
     assert hello < WINDOW, f'hello-window.py is {hello} bytes'
     # Packages can take the values of a plain view as they are, its functions too. A

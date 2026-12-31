@@ -296,8 +296,17 @@ static const struct {
                    {"boolean", "$bool"},
                    {"BytesIO", "$fiIo.BytesIO"}};
 
-static int rpc_reads(Tree *n, Tree *parent, Tree *statement, const char *root,
-                     unsigned *used) {
+static int file_operation(const char *name) {
+  return listed(" copyfileobj copyfile copy copymode copystat copy2 copytree move "
+                "rmtree ignore_patterns chown which disk_usage get_terminal_size "
+                "Error SameFileError SpecialFileError ExecError ",
+                name);
+}
+
+/* A non-null mask collects XML-RPC aliases. For shutil the file operations
+ * already belong to the intrinsic module, so only check their names. */
+static int direct_reads(Tree *n, Tree *parent, Tree *statement, const char *root,
+                        unsigned *used) {
   for (; n; n = n->next) {
     if (n == statement) {
       continue;
@@ -305,7 +314,16 @@ static int rpc_reads(Tree *n, Tree *parent, Tree *statement, const char *root,
     if (is(n, "Import") || is(n, "ImportFrom")) {
       for (Tree *a = field(n, "names"); a; a = more(a)) {
         const char *module = is(n, "Import") ? text(a, "name") : text(n, "module");
-        if (!listed(" decimal io ", module) || !strcmp(text(a, "name"), "*")) {
+        /* A sibling module import has its own check for escaped aliases. */
+        if (!used && !root && is(n, "Import") && !strcmp(module, "shutil")) {
+          continue;
+        }
+        if (!used && is(n, "ImportFrom") && !strcmp(module, "shutil") &&
+            file_operation(text(a, "name"))) {
+          continue;
+        }
+        if (!listed(used ? " decimal io " : " pathlib io os sys ", module) ||
+            !strcmp(text(a, "name"), "*") || !strcmp(text(a, "name"), "modules")) {
           return 0;
         }
       }
@@ -316,10 +334,16 @@ static int rpc_reads(Tree *n, Tree *parent, Tree *statement, const char *root,
                  name)) {
         return 0;
       }
-      if (!strcmp(name, root)) {
+      if (root && !strcmp(name, root)) {
         if (!is(parent, "Attribute") || field(parent, "value") != n ||
             !is(field(parent, "ctx"), "Load")) {
           return 0;
+        }
+        if (!used) {
+          if (!file_operation(text(parent, "attr"))) {
+            return 0;
+          }
+          continue;
         }
         size_t i = 0;
         while (i < sizeof rpc_aliases / sizeof *rpc_aliases &&
@@ -336,7 +360,7 @@ static int rpc_reads(Tree *n, Tree *parent, Tree *statement, const char *root,
         listed(" __globals__ f_globals f_locals modules ", text(n, "attr"))) {
       return 0;
     }
-    if (!rpc_reads(n->child, n, statement, root, used)) {
+    if (!direct_reads(n->child, n, statement, root, used)) {
       return 0;
     }
   }
@@ -362,10 +386,20 @@ static void read_imports(Python *p, Tree *n) {
           const char *member = from ? text(a, "name") : "*";
           p->site_builtins |= !strcmp(member, "*") ? SITE_ALL : site_builtin(member);
         }
+        if (!strcmp(name, "shutil") && p->module == p->modules &&
+            (from ? file_operation(text(a, "name")) : !more(field(n, "names")))) {
+          const char *root = from                 ? NULL
+                             : field(a, "asname") ? text(a, "asname")
+                                                  : name;
+          if (direct_reads(p->module->body, NULL, n, root, NULL)) {
+            continue;
+          }
+        }
         if (!from && !strcmp(name, "xmlrpc.client") && p->module == p->modules &&
             field(a, "asname") && !more(field(n, "names"))) {
           unsigned used = 0;
-          if (rpc_reads(p->module->body, NULL, n, text(a, "asname"), &used) && used) {
+          if (direct_reads(p->module->body, NULL, n, text(a, "asname"), &used) &&
+              used) {
             p->rpc_aliases = used;
             continue;
           }

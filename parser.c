@@ -5822,7 +5822,7 @@ static void import_module(Python *p, Tree *n, unsigned id) {
       continue;
     }
     if (p->directory && !strcmp(module, "shutil") &&
-        (!from || a == field(n, "names"))) {
+        find_module(p, "_shutil_archive") && (!from || a == field(n, "names"))) {
       emit(p, "$shutilModule();");
     }
     if (p->rpc_aliases && !strcmp(module, "xmlrpc.client")) {
