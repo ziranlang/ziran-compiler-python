@@ -132,3 +132,10 @@ for text in ('-0.00', '1E+20', 'Infinity', 'NaN42'):
     with localcontext(capitals=0):
         print(x, str(x), repr(x))
     print(x, str(x), repr(x))
+
+class DecimalSink:
+    def write(self, text):
+        print(repr(text))
+
+print(Decimal('1.20'), Decimal('-0'), Decimal('1E+8'), sep='/', end='!', file=DecimalSink())
+print('total', Decimal('1.20'), Decimal('NaN'), sep=' / ')
