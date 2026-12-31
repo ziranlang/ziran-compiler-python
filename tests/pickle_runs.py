@@ -82,3 +82,17 @@ for row in read_ops(source):
 print([(op.name, arg, pos) for op, arg, pos in read_ops(source)])
 read_ops = lambda source: [('custom', source, 1)]
 print([row for row in read_ops('rebound')])
+
+# Creating and rejecting a first send must not consume any stream data.
+source = BytesIO(b'K\x01K\x02.')
+ops = pickletools.genops(source)
+print(type(ops).__name__, ops.gi_running, ops.gi_suspended, ops.gi_yieldfrom)
+try:
+    ops.send(1)
+except TypeError as error:
+    print(error, source.tell())
+print(ops.send(None)[1:], ops.gi_suspended, source.tell())
+try:
+    ops.throw(ValueError('cancel'))
+except ValueError as error:
+    print(error, ops.gi_suspended, next(ops, None), source.tell())

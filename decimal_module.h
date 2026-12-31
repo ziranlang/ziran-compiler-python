@@ -68,7 +68,7 @@ static const char decimal_source[] =
     "    for (const pair of signalItems(mapping)) yield pair;\n"
     "  }\n"
     "  signalItems.generator = mapping => "
-    "$generatorTypes.mark(signalGenerator(mapping));\n"
+    "$generatorState.mark(signalGenerator(mapping));\n"
     "  const settings = [\n"
     "    'prec',\n"
     "    'rounding',\n"

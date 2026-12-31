@@ -195,3 +195,12 @@ print(type(it).__name__, iter(it) is it, next(it)[0].__name__)
 print(it.send(None)[0].__name__)
 it.close()
 print(next(it, 'done'), len(list(view)))
+it = iter(view)
+print(it.gi_running, it.gi_suspended, it.gi_yieldfrom)
+try:
+    it.send(1)
+except TypeError as error:
+    print(error)
+print(it.send(None)[0].__name__, it.gi_suspended)
+it.close()
+print(it.gi_suspended, next(it, None))
