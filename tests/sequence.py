@@ -80,3 +80,15 @@ class Pair(tuple):
 
 pair = Pair([1, 2])
 print(pair.length(), getattr(pair, 'length')())
+
+match mixed:
+    case Mixed(length=value):
+        print(value)
+match [1, 2]:
+    case list(length=value):
+        print('unexpected attribute', value)
+    case _:
+        print('no length attribute')
+
+for count in (-1, 0, 1, 2, 3, 7, 16, 17):
+    print(b'abc' * count, count * b'', bytearray(b'xy') * count)
