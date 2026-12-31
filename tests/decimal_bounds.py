@@ -187,3 +187,11 @@ try:
     Decimal.sqrt(2)
 except TypeError as error:
     print(error)
+
+# Python exposes an actual generator to users of iter(SignalDict.items()).
+view = c.flags.items()
+it = iter(view)
+print(type(it).__name__, iter(it) is it, next(it)[0].__name__)
+print(it.send(None)[0].__name__)
+it.close()
+print(next(it, 'done'), len(list(view)))
