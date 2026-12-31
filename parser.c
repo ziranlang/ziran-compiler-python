@@ -3988,7 +3988,7 @@ static void expr(Python *p, Tree *n) {
   } else if (is(n, "Starred")) {
     emit(p, "...$iter(");
     expr(p, value);
-    emit(p, ")");
+    emit(p, part_of(n, "elts") ? ",'star')" : ")");
   } else if (is(n, "Dict")) {
     /* CPython 3.13.5 builds bounded groups of up to 17 pairs before
        merging them. Small groups evaluate all pairs before hashing. */

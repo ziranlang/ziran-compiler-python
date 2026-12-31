@@ -102,3 +102,40 @@ for seq in ([], [1], iter([1])):
         left, *middle, right = seq
     except ValueError as error:
         print(error)
+
+# Distinguish missing iteration from an error raised by a real iterator.
+class Broken:
+    def __iter__(self):
+        raise TypeError('from __iter__')
+
+
+for bad in (None, 2.0, 3, Broken()):
+    try:
+        for a, b in [bad]:
+            pass
+    except TypeError as error:
+        print(error)
+    try:
+        print([*bad])
+    except TypeError as error:
+        print(error)
+    try:
+        print(1 in bad)
+    except TypeError as error:
+        print(error)
+    try:
+        print(''.join(bad))
+    except TypeError as error:
+        print(error)
+
+
+def broken_step():
+    yield 'one'
+    raise TypeError('from next')
+
+
+for operation in (lambda: ''.join(broken_step()), lambda: 'two' in broken_step()):
+    try:
+        operation()
+    except TypeError as error:
+        print(error)
