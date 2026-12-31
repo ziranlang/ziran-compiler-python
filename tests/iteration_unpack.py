@@ -20,3 +20,32 @@ try:
     print([10 // (1 - x) for x in iterator])
 except ZeroDivisionError:
     print('remaining', list(iterator))
+
+# Overridden iteration takes precedence over the underlying element slots.
+class Row(list):
+    def __iter__(self):
+        yield self[1]
+        yield self[0]
+
+
+pairs = [Row([1, 2]), [3, 4], (5, 6), 'ab']
+print([(left, right) for left, right in pairs])
+for [left, right] in pairs:
+    print(left, right)
+print([x for x, x in pairs])
+print([f() for f in [lambda: (x, y) for x, y in pairs]])
+print([(a, b) for a, b in pairs for a, b in [(b, a)]])
+print([(first, mid, last) for first, *mid, last in [(1, 2), (3, 4, 5, 6)]])
+
+# A failed row must not partially replace either loop variable.
+for bad in ((9,), (8, 7, 6), 5):
+    try:
+        for a, b in [(1, 2), bad]:
+            pass
+    except (ValueError, TypeError) as error:
+        print(a, b, str(error))
+
+# Targets with side effects must snapshot the inputs before writing.
+seq = [7, 8]
+for seq[1], seq[0] in [seq]:
+    print(seq)

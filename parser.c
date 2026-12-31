@@ -3500,6 +3500,34 @@ static int makes_functions(Tree *n) {
   return 0;
 }
 
+/* Flat names cannot change the sequence while its elements are being stored.
+   Check the entire row before the first store. Nested targets, user-defined
+   iteration and starred assignment still require the full unpacking rules. */
+static void iteration_target(Python *p, Tree *to, unsigned id) {
+  if (p->plain_view || p->scope->class_name || (!is(to, "Tuple") && !is(to, "List"))) {
+    assign(p, to, id);
+    return;
+  }
+  Tree *items = field(to, "elts");
+  int count = 0;
+  for (Tree *item = items; item; item = more(item)) {
+    if (!is(item, "Name")) {
+      assign(p, to, id);
+      return;
+    }
+    count++;
+  }
+  emit(p,
+       "const $row%u=Array.isArray($tmp%u)&&$tmp%u.length===%d&&"
+       "!('__iter__' in $tmp%u)?$tmp%u:$unpack($tmp%u,%d,-1);",
+       id, id, id, count, id, id, id, count);
+  int index = 0;
+  for (Tree *item = items; item; item = more(item)) {
+    target(p, item);
+    emit(p, "=$row%u[%d];", id, index++);
+  }
+}
+
 static void comp(Python *p, Tree *n, const PyConsumer *consumer) {
   int generator = !consumer && is(n, "GeneratorExp"), dict = is(n, "DictComp"),
       set = is(n, "SetComp");
@@ -3583,7 +3611,7 @@ static void comp(Python *p, Tree *n, const PyConsumer *consumer) {
       for (Binding *b = shared ? NULL : own.bindings; b; b = b->next) {
         emit(p, "let $v_%s;", b->name);
       }
-      assign(p, to, id);
+      iteration_target(p, to, id);
     }
     collect(p, field(g, "target"));
     if (shared && p->uses_cells) {
@@ -4786,7 +4814,7 @@ static void loop_statement(Python *p, Tree *n, unsigned id) {
       expr(p, field(n, "iter"));
       emit(p, ")){");
     }
-    assign(p, field(n, "target"), id);
+    iteration_target(p, field(n, "target"), id);
   }
   block(p, field(n, "body"));
   emit(p, "}");
