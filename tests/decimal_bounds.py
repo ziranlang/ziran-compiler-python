@@ -74,3 +74,11 @@ for precision in (1, 4, 70):
         c.clear_flags()
         print(c.logical_invert(x), c.logical_xor(x, 101), c.logb(x))
         print(sorted(k.__name__ for k, v in c.flags.items() if v))
+
+# Carry into the next decade at and below Emax, with and without clamping.
+for limit in (0, 1, 2):
+    c = Context(prec=3, Emin=-2, Emax=limit, clamp=1)
+    c.clear_traps()
+    for text in ('2.30258', '4.60517', '-0.0001', '-4.60518', '-9.9'):
+        c.clear_flags()
+        print(c.exp(Decimal(text)), sorted(k.__name__ for k, v in c.flags.items() if v))
