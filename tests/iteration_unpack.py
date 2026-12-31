@@ -139,3 +139,43 @@ for operation in (lambda: ''.join(broken_step()), lambda: 'two' in broken_step()
         operation()
     except TypeError as error:
         print(error)
+
+# enumerate obtains its start and source once, and resumes after a failed step.
+class Index:
+    def __index__(self):
+        print('index')
+        return 42
+
+
+class Source:
+    def __iter__(self):
+        print('iter')
+        return iter([1, 2])
+
+
+it = enumerate(Source(), Index())
+print(iter(it) is it, next(it), list(it), next(it, 'end'))
+print([x for x in enumerate(Source(), Index())])
+
+
+class Retry:
+    def __init__(self):
+        self.steps = iter([1, 2, 3])
+
+    def __iter__(self):
+        return self
+
+    def __next__(self):
+        x = next(self.steps)
+        if x == 2:
+            raise ValueError('again')
+        return x
+
+
+it = enumerate(Retry(), start=7)
+print(next(it))
+try:
+    next(it)
+except ValueError as error:
+    print(error)
+print(next(it, 'missing'), next(it, 'end'))
