@@ -82,3 +82,16 @@ for limit in (0, 1, 2):
     for text in ('2.30258', '4.60517', '-0.0001', '-4.60518', '-9.9'):
         c.clear_flags()
         print(c.exp(Decimal(text)), sorted(k.__name__ for k, v in c.flags.items() if v))
+
+# Descriptor and bound calls share keyword binding, including reordered keys.
+x = Decimal('2.75')
+y = Decimal('1.50')
+c = Context(prec=4)
+print(Decimal.sqrt(x, context=c), x.sqrt(context=c), Decimal.sqrt(x, c))
+print(x.remainder_near(context=c, other=y), Decimal.remainder_near(x, y, context=c))
+for call in (lambda: x.sqrt(c, context=c), lambda: x.sqrt(unexpected=c),
+             lambda: Decimal.remainder_near(x, y, other=y)):
+    try:
+        call()
+    except TypeError as error:
+        print(type(error).__name__)
