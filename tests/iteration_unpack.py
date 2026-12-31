@@ -298,3 +298,29 @@ try:
     tuple(stop() for x in (1,))
 except RuntimeError as error:
     print(error)
+
+# Element comparisons can extend or shrink either side during equality.
+class Resize:
+    def __eq__(self, other):
+        if action == 'grow':
+            left.append(4)
+            right.append(5)
+        elif action == 'shrink':
+            left.pop()
+        elif action == 'both':
+            left.clear()
+            right.clear()
+        return True
+
+
+for action in ('grow', 'shrink', 'both', 'same'):
+    left = [Resize(), 2]
+    right = [None, 2]
+    print(action, left == right, len(left), len(right))
+for size in (0, 1, 511, 2049):
+    left = list(range(size))
+    right = list(range(size))
+    print(left == right, tuple(left) == tuple(right), left == tuple(right))
+    if size:
+        right[-1] = -1
+        print(left != right, tuple(left) != tuple(right))
