@@ -248,3 +248,21 @@ for high in (b'\x71', b'\xa3'):
     packet = b'\x80\x02\x8b\x01\x21\x00\x00' + payload + b'.'
     n = pickle.loads(packet)
     print(n < 0, n % 1000000007, pickle.dumps(n, 2) == packet)
+
+# Inline strings must preserve UTF-8, embedded nulls, sparse memo indexes
+# and references on either side of the one-byte memo index boundary.
+for protocol in range(1, 6):
+    fields = ['', '\x00\x7f', 'x' * 63, 'y' * 64, 'z' * 65, 'café', 'abc雪', '🙂']
+    packet = pickle.dumps(fields, protocol)
+    print(packet, pickle.loads(packet))
+    fields = ['field-' + str(i) for i in range(270)]
+    packet = pickle.dumps([fields, fields[253], fields[254], fields[255], fields[-1]], protocol)
+    result = pickle.loads(packet)
+    print(len(packet), packet[-30:], result[0] == fields,
+          [result[i + 1] is result[0][idx] for i, idx in enumerate((253, 254, 255, -1))])
+for packet in (b'\x8c\x03abcq\xffh\xff.', b'X\x03\0\0\0abcr\x00\x01\0\0j\x00\x01\0\0.',
+               b'\x8c\x03ab', b'X\x03\0\0', b'\x8c\x01ar\x00\x01', b'\x94.'):
+    try:
+        print(pickle.loads(packet))
+    except pickle.UnpicklingError as error:
+        print(error)
