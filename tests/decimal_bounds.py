@@ -289,3 +289,19 @@ for precision in (2, 9, 28):
             c.clear_flags()
             print(c.ln(x), c.log10(x), c.exp(x), c.exp(Decimal('-' + text)),
                   sorted(k.__name__ for k, v in c.flags.items() if v))
+
+# Round long tails without losing exact-zero suffixes, half ties or carries.
+for mode in ('ROUND_CEILING', 'ROUND_DOWN', 'ROUND_FLOOR', 'ROUND_HALF_DOWN',
+             'ROUND_HALF_EVEN', 'ROUND_HALF_UP', 'ROUND_UP', 'ROUND_05UP'):
+    c = Context(prec=3, Emin=-4, Emax=4, rounding=mode)
+    c.clear_traps()
+    for prefix in ('120', '-125', '999', '-998'):
+        for guard in ('0', '4', '5', '9'):
+            for last in ('0', '1'):
+                x = Decimal(prefix + '.' + guard + '0' * 400 + last)
+                c.clear_flags()
+                print(c.plus(x), c.quantize(x, Decimal('1')),
+                      sorted(k.__name__ for k, v in c.flags.items() if v))
+    for text in ('1E-1000', '-1E-1000', '5E-7', '-5.000000000001E-7', '0E-1000'):
+        c.clear_flags()
+        print(c.plus(Decimal(text)), sorted(k.__name__ for k, v in c.flags.items() if v))
