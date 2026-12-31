@@ -114,6 +114,16 @@ with tempfile.TemporaryDirectory(prefix='python-linking-') as temp:
         assert (b'package://ziran/python/string_methods.c' in image.read_bytes()) == search
         assert run('build/ziran-run', image) == run(sys.executable, '-I', program)
 
+    # Indexing alone needs only code points. Adding a text method must not
+    # bring in a second copy of the same Unicode helpers.
+    for text, methods in [("s", False), ("s.strip()", True)]:
+        program.write_text(f"s = 'a😀b'\nprint({text}[-2], len(s), ord(s[1]))\n")
+        size(program)
+        data = image.read_bytes()
+        assert (b'package://ziran/python/string_methods.c' in data) == methods
+        assert (b'package://ziran/python/strings.c' in data) != methods
+        assert run('build/ziran-run', image) == run(sys.executable, '-I', program)
+
     hello = size('examples/hello-window/main.py')
     assert hello < WINDOW, f'hello-window.py is {hello} bytes'
     # Packages can take the values of a plain view as they are, its functions too. A

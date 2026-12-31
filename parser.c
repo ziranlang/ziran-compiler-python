@@ -6787,11 +6787,24 @@ static size_t link_intrinsics(Python *p, size_t entry_start) {
   p->capacity = 0;
   p->generated->length = 0;
   emit(p, "%s", p->imports->buffer);
+  /* string_methods.c also exports the code-point helpers. Keep the smaller
+   * strings.c alone when no string method is reachable. */
+  int points = 0, methods = 0;
+  for (size_t d = 0; d < sizeof links.native; d++) {
+    if (links.native[d]) {
+      const char *name = python_dependencies[d].reference;
+      points |= !strcmp(name, "$stringAPI");
+      methods |= !strcmp(name, "$textAPI");
+    }
+  }
   for (size_t d = 0; d < sizeof links.native; d++) {
     if (!links.native[d]) {
       continue;
     }
     const char *ref = python_dependencies[d].reference;
+    if (methods && !strcmp(ref, "$stringAPI")) {
+      continue;
+    }
     const char *root =
         p->compiler_root && *p->compiler_root ? p->compiler_root : getenv("ZIRAN_ROOT");
     if (!root || !*root) {
@@ -6809,6 +6822,9 @@ static size_t link_intrinsics(Python *p, size_t entry_start) {
       emit(p, "const %s=%s(%s_native);\n", ref,
            library_adapter(python_dependencies[d].file), ref);
     }
+  }
+  if (points && methods) {
+    emit(p, "const $stringAPI=$textAPI;\n");
   }
   for (size_t i = 0; i < sizeof intrinsics / sizeof *intrinsics; i++) {
     if (links.named[i] && !links.used[i]) {
