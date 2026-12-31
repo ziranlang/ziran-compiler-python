@@ -34,3 +34,11 @@ for data in (b'J\x00\x00\x00\x80.', b'r\xff\xff\xff\xff.', b'J\x00\x00\x00'):
         print([(op.name, arg, pos) for op, arg, pos in pickletools.genops(data)])
     except ValueError as error:
         print(error)
+
+# Check cursor synchronization after switching between fixed and variable fields.
+from io import BytesIO
+mixed = b'K\x01X\x03\x00\x00\x00abcM\x00\x02I-123\n.K\x05.'
+stream = BytesIO(mixed)
+for source in (mixed, stream, stream):
+    print([(op.name, value, pos) for op, value, pos in pickletools.genops(source)])
+print(stream.tell())
