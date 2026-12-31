@@ -83,8 +83,8 @@ typedef struct Python {
   int trying;            /* The try statements around it that catch something. */
   /* The function being written returns its value in a box. */
   int boxed;
-  int async_entry, asyncio_sync, asyncio_events, asyncio_predicates, awaits_cancellable,
-      uses_tk, uses_namespace, uses_builtins, uses_gettext;
+  int async_entry, asyncio_sync, asyncio_events, asyncio_streams, asyncio_predicates,
+      awaits_cancellable, uses_tk, uses_namespace, uses_builtins, uses_gettext;
   /* See plain_view.h. */
   int plain_view;
   PlainMark *plain_marks;
@@ -5772,6 +5772,9 @@ static void link_asyncio(Python *p) {
     emit(p, ",get_running_loop:e.get_running_loop,current_task:e.current_task,"
             "all_tasks:e.all_tasks,create_task:e.create_task,ensure_future:e.ensure_"
             "future");
+    if (p->asyncio_streams) {
+      emit(p, ",run:e.run");
+    }
     for (size_t i = 0; loop_exports[i]; i++) {
       emit(p, ",%s:e.%s", loop_exports[i], loop_exports[i]);
     }

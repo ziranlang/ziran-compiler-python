@@ -149,6 +149,10 @@ static const char *const loop_exports[] = {"Task",
                                            "Runner",
                                            "create_eager_task_factory",
                                            "eager_task_factory",
+                                           "open_connection",
+                                           "open_unix_connection",
+                                           "start_server",
+                                           "start_unix_server",
                                            "wrap_future",
                                            "BaseEventLoop",
                                            "Server",
@@ -168,6 +172,12 @@ static const char *const loop_exports[] = {"Task",
 static void asyncio_member(Python *p, Tree *n, const char *name) {
   for (size_t i = 0; loop_exports[i]; i++) {
     if (!strcmp(name, loop_exports[i])) {
+      /* Streams need a selector even when asyncio.run owns the loop. */
+      if (listed(
+              " open_connection open_unix_connection start_server start_unix_server ",
+              name)) {
+        p->asyncio_streams = 1;
+      }
       p->asyncio_events = p->asyncio_sync = 1;
       return;
     }
