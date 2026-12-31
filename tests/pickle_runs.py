@@ -217,3 +217,15 @@ for opcode, width in ((130, 1), (131, 2), (132, 4), (106, 4), (114, 4)):
                 print([(op.name, arg, pos) for op, arg, pos in read_ops(source)])
             except ValueError as error:
                 print(error)
+
+# None and booleans need no memo entries. Protocol 1 keeps text booleans.
+for proto in (1, 2, 4, 5):
+    for first in (None, True, False, 1):
+        values = [first] + [None, 255, True, -1000, False, 65535, 0] * 5 + [-0.0, b'end']
+        wire = pickle.dumps(values, proto)
+        print(wire, pickle.loads(wire))
+for pad in (65520, 65524, 65529):
+    values = [b'x' * pad, [None, True, 255, -1, False] * 12]
+    wire = pickle.dumps(values, 5)
+    print(len(wire), wire[-150:], pickle.loads(wire)[1],
+          [(arg, pos) for op, arg, pos in read_ops(wire) if op.name == 'FRAME'])
