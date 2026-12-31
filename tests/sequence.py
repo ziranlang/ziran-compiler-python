@@ -107,3 +107,10 @@ with memoryview(buffer) as view:
         buffer.extend(b'x')
     except BufferError:
         print(view.tobytes() == payload)
+for data in (payload, buffer):
+    print(data.find(0), data.find(255, 2), data.find(128, -4), data.find(255, -1000))
+    print(data.find(1), data.find(0, len(data)), data.find(0, 2**32))
+    try:
+        data.find(300, 1.0)
+    except TypeError as error:
+        print(error)
