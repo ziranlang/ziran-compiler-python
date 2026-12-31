@@ -380,3 +380,13 @@ for digits in (16, 31, 87):
             for precision in (digits, 2 * digits, 4 * digits):
                 c = Context(prec=precision)
                 print(c.sqrt(x), sorted(k.__name__ for k, v in c.flags.items() if v))
+
+# Canonical digits survive repeated signed, fixed and engineering formatting.
+for text in ('000', '-000.000', '+.0012000', '-000012.3400', '00010E-8',
+             '000.00123E+30', '-NaN0120', '-Infinity', '9' * 96 + '.500'):
+    x = Decimal(text)
+    for capitals in (0, 1):
+        with localcontext(capitals=capitals) as c:
+            c.clear_flags()
+            print(x, x.to_eng_string(), format(x, 'f'), format(x, '+.4g'),
+                  format(x, '.3E'), format(x, '.14e'), format(x, 'e'), x, any(c.flags.values()))
