@@ -3928,6 +3928,12 @@ static void expr(Python *p, Tree *n) {
       emit(p, cancellable ? ",$cancellable))" : "))");
       return;
     }
+    if (is(n, "Await") && resumable(p) && p->module->library) {
+      emit(p, cancellable ? "(yield $cancellable(" : "(yield ");
+      expr(p, value);
+      emit(p, cancellable ? "))" : ")");
+      return;
+    }
     if (is(n, "Await") && resumable(p)) {
       emit(p, cancellable ? "(yield $cancellable($cr.at(%u," : "(yield $cr.at(%u,",
            line_at(p->source, n->offset));
@@ -4331,6 +4337,8 @@ static void define(Python *p, Tree *n, int method) {
       async = is(n, "AsyncFunctionDef");
   AsyncName *runner = async_name(p->async_names, text(n, "name"), ASYNC_FUNCTION);
   int boxed = runner && runner->definition == n, outer_box = p->boxed;
+  int library_coroutine =
+      async && !generator && p->module->library && p->asyncio_events;
   Tree *groups[] = {field(args, "posonlyargs"), field(args, "args"),
                     field(args, "kwonlyargs")};
   int positional = count(groups[0]) + count(groups[1]);
@@ -4411,7 +4419,9 @@ static void define(Python *p, Tree *n, int method) {
   }
   emit(p, async && generator ? "($agWait,...$args){" : "(...$args){");
   if (async && !generator) {
-    if (p->coroutine_info && !p->module->library) {
+    if (library_coroutine) {
+      emit(p, "return $libraryCoroutine(function*(){");
+    } else if (p->coroutine_info && !p->module->library) {
       emit(p, "return $coroutineInfo($codes%u.get(%zu),%s", p->module->id, n->offset,
            p->coroutine_methods ? "function*" : "async function");
       traced_name(p, n);
@@ -4451,7 +4461,8 @@ static void define(Python *p, Tree *n, int method) {
   int outer_coroutine = p->in_coroutine;
   int outer_async_generator = p->in_async_generator;
   p->in_async_generator = async && generator;
-  p->in_coroutine = async && !generator && p->coroutine_info && !p->module->library;
+  p->in_coroutine = library_coroutine ||
+                    (async && !generator && p->coroutine_info && !p->module->library);
   if (async && !generator && !p->in_coroutine &&
       (listed(p->members->buffer, "asend") || listed(p->members->buffer, "aclose") ||
        listed(p->members->buffer, "__anext__"))) {
@@ -4499,14 +4510,14 @@ static void define(Python *p, Tree *n, int method) {
   if (guarded) {
     emit(p, "}finally{$recursion.depth--;}");
   }
-  if (p->in_coroutine) {
+  if (p->in_coroutine && !library_coroutine) {
     if (p->task_stack) {
       emit(p, "}catch($failure){$cr.failed($failure,$taskTrace);throw $failure;");
     }
     emit(p, "}finally{$cr.finish();}");
   }
   if (async && !generator) {
-    emit(p, resumable(p) ? "},$coroutineControl);" : "});");
+    emit(p, resumable(p) && !library_coroutine ? "},$coroutineControl);" : "});");
   }
   p->in_coroutine = outer_coroutine;
   p->in_async_generator = outer_async_generator;
@@ -6028,7 +6039,7 @@ static void block(Python *p, Tree *body) {
     if (p->in_async_generator && p->async_frames && !p->module->library) {
       emit(p, "$agWait.at(%u);", line_at(p->source, n->offset));
     }
-    if (p->in_coroutine) {
+    if (p->in_coroutine && !p->module->library) {
       emit(p, "$cr.at(%u);", line_at(p->source, n->offset));
     }
     unsigned id = ++p->serial;
