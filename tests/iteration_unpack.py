@@ -49,3 +49,17 @@ for bad in ((9,), (8, 7, 6), 5):
 seq = [7, 8]
 for seq[1], seq[0] in [seq]:
     print(seq)
+
+# Tuple rows must retain their values across subsequent advances.
+for start in (2**53 - 2, -(2**53) - 1, 2**70, -3):
+    it = enumerate('abcd', start=start)
+    saved = next(it)
+    print(list(it), saved, type(saved).__name__)
+source = iter('abc')
+z = zip(source, range(2), strict=True)
+first, second = next(z), next(z)
+print(first, second, type(first).__name__)
+try:
+    next(z)
+except ValueError as error:
+    print(error, next(source, None))
