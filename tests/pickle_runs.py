@@ -204,3 +204,16 @@ for size in (65520, 65525, 65530):
     packet = pickle.dumps(values, 5)
     print(len(packet), pickle.loads(packet) == values, packet[-280:],
           [(arg, pos) for op, arg, pos in read_ops(packet) if op.name == 'FRAME'])
+
+# EXT and memo opcodes share widths, but EXT4 is signed. Every truncated
+# argument must report the same error for a bytes object and a stream.
+for opcode, width in ((130, 1), (131, 2), (132, 4), (106, 4), (114, 4)):
+    for n in range(width + 1):
+        packet = bytes([opcode]) + b'\xff' * n
+        if n == width:
+            packet += b'.K\x01.'
+        for source in (packet, BytesIO(packet)):
+            try:
+                print([(op.name, arg, pos) for op, arg, pos in read_ops(source)])
+            except ValueError as error:
+                print(error)
