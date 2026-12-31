@@ -305,3 +305,17 @@ for mode in ('ROUND_CEILING', 'ROUND_DOWN', 'ROUND_FLOOR', 'ROUND_HALF_DOWN',
     for text in ('1E-1000', '-1E-1000', '5E-7', '-5.000000000001E-7', '0E-1000'):
         c.clear_flags()
         print(c.plus(Decimal(text)), sorted(k.__name__ for k, v in c.flags.items() if v))
+
+# Neighbours use directed spacing regardless of rounding mode. An exact
+# trailing-zero suffix and a nonzero suffix differ on the inward step.
+for precision in (1, 3, 9, 30):
+    for clamp in (0, 1):
+        c = Context(prec=precision, Emin=-3, Emax=3, clamp=clamp, rounding='ROUND_UP')
+        c.clear_traps()
+        for sign in ('', '-'):
+            for text in ('1.' + '0' * 300, '1.' + '0' * 300 + '1', '9.' + '9' * 300 + 'E3',
+                         '1E+40', '1E-400', '1.0001E-3', '9.99999E-4', '0.00010000'):
+                x = Decimal(sign + text)
+                c.clear_flags()
+                print(c.next_minus(x), c.next_plus(x), any(c.flags.values()))
+                print(c.next_toward(x, Decimal(0)), sorted(k.__name__ for k, v in c.flags.items() if v))
