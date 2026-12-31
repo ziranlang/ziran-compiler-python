@@ -5249,6 +5249,7 @@ static const char *stdlib_module(const char *module) {
       {"stat", "python-pathlib/stat.c"},
       {"html", "python-html/html.c"},
       {"_compat_pickle", "python/compat_pickle.c"},
+      {"_marshal_records", "python/marshal_records.c"},
       {"_opcode_metadata", "python/opcode_metadata.c"},
       {"_opcode", "python/opcode.c"},
       {"keyword", "python-keyword/keyword.c"},
