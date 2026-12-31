@@ -319,3 +319,24 @@ for precision in (1, 3, 9, 30):
                 c.clear_flags()
                 print(c.next_minus(x), c.next_plus(x), any(c.flags.values()))
                 print(c.next_toward(x, Decimal(0)), sorted(k.__name__ for k, v in c.flags.items() if v))
+
+# Quantize signals Subnormal on the rounded result, never Underflow. Clamp
+# and carry must be resolved before reporting flags or raising a trap.
+from decimal import Subnormal, Clamped
+for clamp in (0, 1):
+    c = Context(prec=3, Emin=-2, Emax=2, clamp=clamp)
+    c.clear_traps()
+    for value, target in (('1E-4', '1E-4'), ('1.5E-4', '1E-4'), ('1.0E-4', '1E-4'),
+                          ('1E-6', '1E-4'), ('0.00999', '1E-4'), ('-0E+1', '1E+2'),
+                          ('123', '1E+1'), ('999.5', '1E+2'), ('1000', '1E+1'),
+                          ('Infinity', '-Infinity'), ('1', 'NaN42'), ('sNaN3', '1')):
+        x, y = Decimal(value), Decimal(target)
+        c.clear_flags()
+        print(c.quantize(x, y), x.quantize(y, context=c), sorted(k.__name__ for k, v in c.flags.items() if v))
+    for value, target in (('1.5E-4', '1E-4'), ('123', '1E+1')):
+        c.clear_flags()
+        c.traps[Inexact] = c.traps[Subnormal] = c.traps[Clamped] = True
+        try:
+            c.quantize(Decimal(value), Decimal(target))
+        except DecimalException as error:
+            print(type(error).__name__, sorted(k.__name__ for k, v in c.flags.items() if v))
