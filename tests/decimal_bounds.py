@@ -51,3 +51,16 @@ with localcontext(prec=4) as active:
     print(root(), root(context=c), near(other=3, context=active))
     active.prec = 8
     print(root(), near(3), near(3, c))
+
+# Reuse reduced exponential intervals for both signs and change traps in place.
+c = Context(prec=12)
+for rate in ('0.125', '0.05', '-0.125', '-0.05', '0.125'):
+    c.clear_flags()
+    factor = c.exp(Decimal(rate))
+    print(factor, c.ln(factor), c.flags[Inexact])
+c.clear_flags()
+c.traps[Inexact] = True
+try:
+    c.exp(Decimal('0.125'))
+except Inexact:
+    print(c.flags[Inexact])
