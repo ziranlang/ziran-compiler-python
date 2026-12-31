@@ -64,3 +64,13 @@ try:
     c.exp(Decimal('0.125'))
 except Inexact:
     print(c.flags[Inexact])
+
+c = Context()
+c.clear_traps()
+for precision in (1, 4, 70):
+    c.prec = precision
+    for text in ('0', '1', '10110', '20001', '-0', '1.0', '1E-101', '1E+123'):
+        x = Decimal(text)
+        c.clear_flags()
+        print(c.logical_invert(x), c.logical_xor(x, 101), c.logb(x))
+        print(sorted(k.__name__ for k, v in c.flags.items() if v))
