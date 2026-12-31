@@ -3099,12 +3099,14 @@ typedef struct {
   const char *name, *initial, *before, *after, *finish;
 } PyConsumer;
 
+/* The list and tuple builders own a fresh array until iteration ends.
+   No Python append method can be substituted while it is being filled. */
 static const PyConsumer consumers[] = {
     {"sum", "0", "$out=$binary('+',$out,", ");", ""},
     {"any", "false", "if($bool(", "))return true;", ""},
     {"all", "true", "if(!$bool(", "))return false;", ""},
-    {"list", "[]", "$method($out,'append',", ");", ""},
-    {"tuple", "[]", "$method($out,'append',", ");", "$out.$tuple=true;"},
+    {"list", "[]", "$out.push(", ");", ""},
+    {"tuple", "[]", "$out.push(", ");", "$out.$tuple=true;"},
     {"set", "$set()", "$out.add(", ");", ""},
 };
 
@@ -3605,7 +3607,7 @@ static void comp(Python *p, Tree *n, const PyConsumer *consumer) {
          consumer    ? consumer->before
          : generator ? "yield ("
          : set       ? "$out.add("
-                     : "$method($out,'append',");
+                     : "$out.push(");
     if (generator && p->generator_frames && !p->module->library) {
       emit(p, "$generatorFrames.at(%u,", line_at(p->source, n->offset));
       expr(p, field(n, "elt"));
