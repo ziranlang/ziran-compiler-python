@@ -7170,6 +7170,7 @@ static const char *const python_libraries[] = {
 static const char *python_record_prefix(const char *path) {
   if (!strncmp(path, "ziran/python/", sizeof("ziran/python/") - 1) ||
       !strcmp(path, "ziran/python-pathlib/os_path.c") ||
+      !strcmp(path, "ziran/python-re/re.c") ||
       !strcmp(path, "ziran/python-codecs/codecs.c") ||
       !strcmp(path, "ziran/python-struct/struct.c") ||
       !strcmp(path, "ziran/python-string/formatter.c") ||

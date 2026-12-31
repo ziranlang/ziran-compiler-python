@@ -9,6 +9,7 @@ PYTHON = {
     'python-pathlib': ('os_path',),
     'python-codecs': ('codecs',),
     'python-struct': ('struct',),
+    'python-re': ('re',),
     'python-string': ('formatter',),
     'json': ('reader',),
     'javascript': ('object', 'reflect', 'string-number', 'regexp', 'regexp-pattern',
@@ -45,12 +46,15 @@ GROUPS = {
                     'async def wait(x): await x\n'
                     'print(bytearray([1]), [1,2][1:])\n'
                     'print(__import__("json").dumps([1]))',
-                    ' '.join(unit for unit in SOURCES if unit != 'formatter')),
-    'python-dictionary': group('dictionary', 'import math\nprint(math.sqrt(3), [1,2][1:])',
-                               COMMON + ' edge special_math slices'),
+                    ' '.join(unit for unit in SOURCES if unit not in ('formatter', 're'))),
+    'python-dictionary': group('dictionary', 'import math\nprint(math.sqrt(3), [1,2][1:])\n'
+                               'class C:\n    def f(self): return 1\nfn = C().f\nprint(fn())',
+                               COMMON + ' edge special_math slices reflect'),
     'python-buffers': group('buffers', 'print(bytearray([1]))', COMMON + ' buffers edge slices'),
-    'python-format': group('formatted', 'import math\nprint("{}".format(1), math.sqrt(3))',
-                           COMMON + CODECS + ' special_math formatter slices reflect json_strings json_errors reader'),
+    'python-format': group('formatted', 'import math, re\nprint("{}".format(1), math.sqrt(3), '
+                           're.search("[0-9]+", "x42").group(0))',
+                           COMMON + CODECS + ' special_math formatter slices reflect re '
+                           'json_strings json_errors reader'),
     'python-codecs': group('codecs', 'import json\nprint(json.dumps([1]))',
                            COMMON + CODECS + ' json_strings json_errors reader reflect slices'),
     'python-struct': group('struct', 'import struct\nprint(struct.pack("i", 1))', COMMON + ' struct edge slices exceptions'),
