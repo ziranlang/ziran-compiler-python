@@ -130,3 +130,19 @@ try:
     next(ops)
 except ValueError as error:
     print(error)
+
+# MARK owns only the values above it. POP and POP_MARK restore the outer stack.
+for packet in (b'K\x01(0.', b'K\x02(K\x031.', b'((K\x01l(K\x02tt.',
+               b'](K\x01(K\x02K\x03te.', b'(K\x04(K\x05ld.'):
+    print(pickle.loads(packet))
+recursive = []
+recursive.extend([recursive, (recursive,), [recursive]])
+for proto in range(6):
+    value = pickle.loads(pickle.dumps(recursive, proto))
+    print(value[0] is value, value[1][0] is value, value[2][0] is value)
+
+for packet in (b'(.', b'(2.', b'K\x01(\x85.', b'1.', b't.', b'0.'):
+    try:
+        pickle.loads(packet)
+    except pickle.UnpicklingError as error:
+        print(packet, str(error))
