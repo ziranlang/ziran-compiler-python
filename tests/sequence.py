@@ -151,3 +151,35 @@ for index in (True, StringIndex(-2), StringIndex('a'), StringIndex(2**100), -2**
         print('abc'[index])
     except (IndexError, TypeError) as error:
         print(error)
+
+
+# Direct calls and saved methods must both use the subclass's Python fields.
+class Stack(list):
+    def length(self):
+        return len(self) + 2
+
+    def pop(self):
+        return self[0]
+
+
+stack = Stack([1, 2, 3])
+measure, take = stack.length, stack.pop
+print(stack.length(), stack.pop(), len(stack))
+stack.length = 42
+print(measure(), take(), stack.length, len(stack))
+
+
+# Sequence comparisons coerce a rich result once. A bare comparison keeps it.
+class Verdict:
+    def __bool__(self):
+        print('checking verdict')
+        return True
+
+
+class Key:
+    def __eq__(self, other):
+        return Verdict()
+
+
+key = Key()
+print(type(key == 1).__name__, [key] == [1], key in [1], key is not None)
