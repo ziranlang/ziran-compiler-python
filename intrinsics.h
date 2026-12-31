@@ -1977,6 +1977,11 @@ static const struct {
                  "  }\n"
                  "  return second && !first ? b[reflected](a) : $NotImplemented;\n"
                  "}\n"},
+    /* Only exact strings can skip reflected equality and truth conversion. */
+    {"$inStrings", "function $inStrings(value, choices) {\n"
+                   "  if (typeof value === 'string') return choices.includes(value);\n"
+                   "  return $compare('in', value, $tuple(choices));\n"
+                   "}\n"},
     {"$compare", "function $compare(op, a, b) { return $bool($rich(op, a, b)); }\n"},
     /* A comparison in a program gives what the method of a class returns. */
     {"$rich",

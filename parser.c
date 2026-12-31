@@ -2983,9 +2983,29 @@ static const char *wait_operator(Python *p) {
   return resumable(p) ? "yield " : "await ";
 }
 
+/* Every argument is a string literal. */
+static int literal_strings(Tree *arg) {
+  for (; arg; arg = more(arg)) {
+    if (!is(arg, "Constant") || !is(field(arg, "value"), "str")) {
+      return 0;
+    }
+  }
+  return 1;
+}
+
 static void comparison(Python *p, Tree *n) {
   Tree *op = field(n, "ops"), *rhs = field(n, "comparators");
   int chain = more(op) != NULL, waits = chain && suspends(p, n);
+  /* A chained comparison may need the tuple itself as the next operand. */
+  if (!chain && (is(op, "In") || is(op, "NotIn")) && is(rhs, "Tuple") &&
+      literal_strings(field(rhs, "elts"))) {
+    emit(p, is(op, "NotIn") ? "!$inStrings(" : "$inStrings(");
+    expr(p, field(n, "left"));
+    emit(p, ",[");
+    list(p, field(rhs, "elts"));
+    emit(p, "])");
+    return;
+  }
   if (chain) {
     emit(p, waits && resumable(p) ? "(yield* (function*(){let $r,$left="
             : waits               ? "(await (async()=>{let $r,$left="
@@ -3120,16 +3140,6 @@ static void local_names(Python *p, int names_only) {
   if (names_only) {
     emit(p, ".keys()).sort()");
   }
-}
-
-/* Every argument is a string literal. */
-static int literal_strings(Tree *arg) {
-  for (; arg; arg = more(arg)) {
-    if (!is(arg, "Constant") || !is(field(arg, "value"), "str")) {
-      return 0;
-    }
-  }
-  return 1;
 }
 
 /* These methods link their library only when a program names them. */
