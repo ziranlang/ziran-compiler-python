@@ -7129,6 +7129,7 @@ const Language python_language = {
     .parse = python_parse,
     .libraries = python_libraries,
     .await_library = "python/awaiting",
+    .apply_array = 1,
     .ieee_power = 1,
     .trace_source = 1,
 #ifdef PYTHON_CHANNEL
