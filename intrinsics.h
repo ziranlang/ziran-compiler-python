@@ -1700,14 +1700,23 @@ static const struct {
      "'__ipow__',\n"
      "  '<<': '__ilshift__', '>>': '__irshift__', '&': '__iand__', '|': "
      "'__ior__', '^': '__ixor__'};\n"},
-    /* The parser calls these for operators in a program. Two numbers need no
-     * rule beyond their range; everything else keeps the general path. */
+    {"$concatBytes", "function $concatBytes(left, right) {\n"
+                     "  const out = new Uint8Array(left.length + right.length);\n"
+                     "  out.set(left, 0);\n"
+                     "  out.set(right, left.length);\n"
+                     "  return out;\n"
+                     "}\n"},
+    /* Exact byte strings need no numeric conversion or special method lookup.
+     * Keep subclasses, reflected methods and views on the general path. */
     {"$opAdd", "function $opAdd(a, b) {\n"
                "  if (typeof a === 'number' && typeof b === 'number') {\n"
                "    const value = a + b;\n"
                "    if ((a | 0) === a && (b | 0) === b && (a !== 0 || 1 / a > 0) && (b "
                "!== 0 || 1 / b > 0)) return value;\n"
                "  }\n"
+               "  if (a instanceof Uint8Array && b instanceof Uint8Array && !a.$type "
+               "&& !b.$type &&\n"
+               "      !a.__add__ && !b.__radd__) return $concatBytes(a, b);\n"
                "  return $binary('+', a, b);\n"
                "}\n"},
     {"$addView",
@@ -1909,9 +1918,7 @@ static const struct {
      "$typeName(a));\n"
      "      const left = a.$buffer ? a.$bytes() : a, right = b.$buffer ? b.$bytes() : "
      "b;\n"
-     "      const out = new Uint8Array(left.length + right.length);\n"
-     "      out.set(left, 0);\n"
-     "      out.set(right, left.length);\n"
+     "      const out = $concatBytes(left, right);\n"
      "      return a.$buffer ? a.$type(out) : out;\n"
      "    }\n"
      "    if (Array.isArray(a) && Array.isArray(b) && !!a.$tuple === !!b.$tuple)\n"
