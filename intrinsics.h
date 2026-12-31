@@ -971,7 +971,8 @@ static const struct {
      "function $strResult(result) {\n"
      "  if (typeof result === 'string' || typeof result?.$value === 'string')\n"
      "    return result;\n"
-     "  throw $TypeError('__str__ returned non-string (type ' + $typeName(result) + ')');\n"
+     "  throw $TypeError('__str__ returned non-string (type ' + $typeName(result) + "
+     "')');\n"
      "}\n"},
     {"$str",
      "function $str(x = \"\", encoding, errors) {\n"
@@ -1149,7 +1150,8 @@ static const struct {
      "      } else if (typeof x === 'bigint' && x >= -0x8000000000000000n &&\n"
      "                 x < 0x8000000000000000n) args[i] = String(x);\n"
      "      else {\n"
-     "        if (i > start) $system.write_output(args.slice(start, i).join(sep) + sep);\n"
+     "        if (i > start) $system.write_output(args.slice(start, i).join(sep) + "
+     "sep);\n"
      "        start = i;\n"
      "        args[i] = $str(x);\n"
      "      }\n"
@@ -2567,8 +2569,14 @@ static const struct {
                "}\n"},
     {"$sortValues",
      "function $sortValues(values, key, reverse) {\n"
-     "  const descending = $bool(reverse), original = values.slice(), n = "
-     "original.length;\n"
+     "  const descending = $bool(reverse);\n"
+     "  // Exact strings cannot invoke Python callbacks. Use the stable runtime\n"
+     "  // merge with Python code point order, including lone surrogates.\n"
+     "  if (key === null && values.every(v => typeof v === 'string')) {\n"
+     "    return values.sort(descending ? (a, b) => $stringAPI.compare(b, a) :\n"
+     "                                    (a, b) => $stringAPI.compare(a, b));\n"
+     "  }\n"
+     "  const original = values.slice(), n = original.length;\n"
      "  // Like list.sort(), expose an empty list to callbacks and evaluate each key "
      "once.\n"
      "  values.length = 0;\n"
