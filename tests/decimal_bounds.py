@@ -167,3 +167,10 @@ for precision in (1, 3, 8, 20):
                  '2.24999999999999999', '2.25000000000000001', '9007199254740991'):
         c.clear_flags()
         print(precision, text, c.sqrt(Decimal(text)), sorted(k.__name__ for k, v in c.flags.items() if v))
+
+for precision in (1, 4, 12):
+    c = Context(prec=precision)
+    for text in ('-0.00', '1E-9', '-10.00', '12345678901234567890'):
+        x = Decimal(text)
+        for shift in (-precision, -1, 0, 1, precision):
+            print(c.rotate(x, shift), c.shift(x, shift))
