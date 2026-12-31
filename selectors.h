@@ -39,6 +39,7 @@ static int selector_present(const PythonSelectors *set, const Node *name) {
    A name is only a forwarded selector inside these helpers. */
 static int dispatcher(const PythonSelectors *set, const char *name) {
   static const char *const families[][8] = {
+      {"$compare", "$rich"},
       {"$binary", "$binaryGeneral", "$integer", "$inplace"},
       {"$method", "$textMethod", "$codecMethod", "$formatMethod", "$numberMethod",
        "$bytesMethod", "$setMethod"}};

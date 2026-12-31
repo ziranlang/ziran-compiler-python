@@ -105,6 +105,15 @@ with tempfile.TemporaryDirectory(prefix='python-linking-') as temp:
         assert run('build/ziran-compile', 'build', source, '-o', image)[0] == 0, source
         return image.stat().st_size
 
+    # A dictionary requires equality, but only membership needs text search.
+    # In particular, `not in` reaches `in` through the boolean wrapper.
+    program = Path(temp) / 'comparison.py'
+    for expression, search in [("{'a': 1} == {'a': 1}", False), ("'b' not in 'abc'", True)]:
+        program.write_text(f'print({expression})\n')
+        size(program)
+        assert (b'package://ziran/python/string_methods.c' in image.read_bytes()) == search
+        assert run('build/ziran-run', image) == run(sys.executable, '-I', program)
+
     hello = size('examples/hello-window/main.py')
     assert hello < WINDOW, f'hello-window.py is {hello} bytes'
     # Packages can take the values of a plain view as they are, its functions too. A

@@ -1947,7 +1947,7 @@ static const struct {
                  "  }\n"
                  "  return second && !first ? b[reflected](a) : $NotImplemented;\n"
                  "}\n"},
-    {"$compare", "const $compare = (op, a, b) => $bool($rich(op, a, b));\n"},
+    {"$compare", "function $compare(op, a, b) { return $bool($rich(op, a, b)); }\n"},
     /* A comparison in a program gives what the method of a class returns. */
     {"$rich",
      "function $rich(op, a, b) {\n"
