@@ -108,3 +108,25 @@ try:
         pass
 except ValueError as error:
     print(error)
+
+source = BytesIO(b'K\x01K\x02K\x03.')
+ops = read_ops(source)
+print(next(ops)[1:])
+source.seek(4)
+print(next(ops)[1:], next(ops)[1:])
+
+
+class ForwardOnly:
+    def __init__(self, data):
+        self.stream = BytesIO(data)
+
+    def read(self, size):
+        return self.stream.read(size)
+
+
+ops = read_ops(ForwardOnly(b'K\x01?'))
+print(next(ops)[1:])
+try:
+    next(ops)
+except ValueError as error:
+    print(error)
