@@ -436,6 +436,23 @@
      "  }\n"
      "  return {run, resume};\n"
      "}\n"},
+    {"$taskTrace",
+     "// Preserve the suspended Python frame across the scheduler boundary.\n"
+     "function $taskTrace(task, frame, line, error) {\n"
+     "  if (!error || typeof error !== 'object') return;\n"
+     "  const calls = error.$raised?.calls ?? [];\n"
+     "  let trace = error.__traceback__ ?? null;\n"
+     "  for (let i = calls.length - 1; i >= 0; --i) {\n"
+     "    if (calls[i].frame !== frame) continue;\n"
+     "    // Include synchronous calls below this coroutine at the raise site.\n"
+     "    trace = error.$raised.prior;\n"
+     "    for (let j = calls.length - 1; j > i; --j) trace = $makeTrace(trace, "
+     "calls[j]);\n"
+     "    break;\n"
+     "  }\n"
+     "  task.$trace = error.__traceback__ = $newTrace($types_TracebackType, trace, "
+     "frame, -1, line);\n"
+     "}\n"},
     {"$coroutineInfo",
      "// Creation records the callers before any part of the async body executes.\n"
      "// The same saved code and origin remain available after the await completes.\n"
@@ -463,6 +480,7 @@
      "      $coroutineInfo.current = null;\n"
      "      return value;\n"
      "    },\n"
+     "    failed(error, capture) { capture(task, frame, position.line, error); },\n"
      "    finish() {\n"
      "      waiting = false;\n"
      "      frame = pending = child = null;\n"

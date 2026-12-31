@@ -112,8 +112,8 @@ typedef struct Python {
   /* int, str, bytes, max ... get more than one value, or keywords, or could. */
   int converts;
   /* Something reads where an error was raised. */
-  int names_traces, uses_code, generator_state, generator_frames, async_frames,
-      coroutine_info, in_coroutine, in_async_generator, coroutine_methods,
+  int task_stack, names_traces, uses_code, generator_state, generator_frames,
+      async_frames, coroutine_info, in_coroutine, in_async_generator, coroutine_methods,
       has_coroutines, uses_cells, checks_recursion;
   const char *outer_name;
   /* Nothing can read the annotations of functions, so they are left out. The names that
@@ -2248,9 +2248,11 @@ static void collect_globals(Python *p, Tree *n) {
     p->uses_cells |= !strcmp(read, "__closure__");
     p->checks_recursion |= !strcmp(read, "setrecursionlimit");
     p->coroutine_methods |= listed(" send throw close ", read);
-    p->coroutine_info |= listed(
-        " CoroutineType cr_code cr_origin cr_frame cr_running cr_suspended cr_await ",
-        read);
+    p->task_stack |= !strcmp(read, "get_stack");
+    p->coroutine_info |=
+        p->task_stack || listed(" CoroutineType cr_code cr_origin cr_frame cr_running "
+                                "cr_suspended cr_await ",
+                                read);
     p->async_frames |= !strcmp(read, "ag_frame");
     p->uses_code |= p->async_frames || !strcmp(read, "ag_code");
     if (!strcmp(read, "gi_frame")) {
@@ -4497,6 +4499,9 @@ static void define(Python *p, Tree *n, int method) {
     emit(p, "}finally{$recursion.depth--;}");
   }
   if (p->in_coroutine) {
+    if (p->task_stack) {
+      emit(p, "}catch($failure){$cr.failed($failure,$taskTrace);throw $failure;");
+    }
     emit(p, "}finally{$cr.finish();}");
   }
   if (async && !generator) {
