@@ -62,3 +62,11 @@ print(next(ops, None))
 for value in (0x0123456789abcdef0123456789abcdef, -0xffeeddccbbaa99887766554433221100):
     packet = pickle.dumps(value, 5)
     print(packet, pickle.loads(packet))
+
+# A valid prefix must be yielded before the error on a partial next field.
+ops = pickletools.genops(b'M\x01\x00M\x02\x00M\x03')
+print(next(ops)[1:], next(ops)[1:])
+try:
+    next(ops)
+except ValueError as error:
+    print(error)
