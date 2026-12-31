@@ -2394,6 +2394,12 @@ static const struct {
                     "}\n"},
     {"$method",
      "function $method(x,name,...args) {\n"
+     "  // Calling a built-in numeric descriptor directly doesn't need a bound\n"
+     "  // function. Attribute reads still create methods with their own receiver.\n"
+     "  if (x?.$decimalMethods) {\n"
+     "    const invoke = x.$decimalMethods[name];\n"
+     "    if (invoke) return invoke(x, args);\n"
+     "  }\n"
      "  // A plain dictionary can answer both hits and misses without adopting\n"
      "  // an adapter. Keep subclasses and keys with Python equality on their paths.\n"
      "  if (name === 'get' && x instanceof Map && !x.$type &&\n"
