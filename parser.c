@@ -3971,7 +3971,7 @@ static void expr(Python *p, Tree *n) {
     expr(p, field(n, "step"));
     emit(p, ")");
   } else if (is(n, "List") || is(n, "Tuple") || is(n, "Set")) {
-    emit(p, is(n, "Set") ? "$set([" : is(n, "Tuple") ? "$tuple([" : "[");
+    emit(p, is(n, "Set") ? "$set([" : is(n, "Tuple") ? "$tupleLiteral([" : "[");
     list(p, field(n, "elts"));
     emit(p, is(n, "List") ? "]" : "])");
   } else if (is(n, "Starred")) {

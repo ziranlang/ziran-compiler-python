@@ -63,3 +63,12 @@ try:
     next(z)
 except ValueError as error:
     print(error, next(source, None))
+
+# Only newly created tuple storage is owned by the literal. Starred sources
+# and explicit tuple() arguments retain their type and independent storage.
+source = [1, 2]
+expanded = (0, *source, *(x for x in [3, 4]))
+converted = tuple(source)
+source.append(5)
+print(expanded, converted, source, type(expanded) is tuple)
+print([(*row, i) for i, row in enumerate([source, [], ('a',)])])

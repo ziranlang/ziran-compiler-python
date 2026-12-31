@@ -492,6 +492,11 @@ static const struct {
     {"$object", "function $object(x) {\n"
                 "  return Object.fromEntries(x);\n"
                 "}\n"},
+    /* The parser supplies fresh element storage, including expanded stars. */
+    {"$tupleLiteral", "function $tupleLiteral(items) {\n"
+                      "  items.$tuple = true;\n"
+                      "  return items;\n"
+                      "}\n"},
     {"$tuple", "function $tuple(x = [], itemRepr = null) {\n"
                "  const a = Array.from($iter(x));\n"
                "  a.$tuple = true;\n"
