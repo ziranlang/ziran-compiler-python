@@ -139,3 +139,18 @@ class DecimalSink:
 
 print(Decimal('1.20'), Decimal('-0'), Decimal('1E+8'), sep='/', end='!', file=DecimalSink())
 print('total', Decimal('1.20'), Decimal('NaN'), sep=' / ')
+
+# The live signal view preserves order and observes later writes.
+c = Context()
+view = c.flags.items()
+for key, value in view:
+    if key is Inexact:
+        c.flags[Rounded] = True
+    print(key.__name__, value)
+c.clear_flags()
+print([(key.__name__, value) for key, value in view])
+print([(key.__name__, value) for key, value in c.traps.items()])
+it = iter(view)
+print(next(it)[0].__name__)
+c.flags[Inexact] = True
+print([(key.__name__, value) for key, value in it])
