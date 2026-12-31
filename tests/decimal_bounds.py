@@ -117,3 +117,11 @@ for text in ('1', '-99', '99'):
         c.exp(Decimal(text))
     except DecimalException as error:
         print(type(error).__name__, sorted(k.__name__ for k, v in c.flags.items() if v))
+
+# On either side of the logarithm reduction threshold and a power of two.
+for precision in (1, 8, 34, 68):
+    c = Context(prec=precision)
+    for text in ('0.13999999999999999999', '1.4', '1.40000000000000000001',
+                 '2.79999', '2.80001', '5.6', '7.99999999999999999999', '8.00001'):
+        x = Decimal(text)
+        print(c.ln(x), c.log10(x), c.exp(x))
