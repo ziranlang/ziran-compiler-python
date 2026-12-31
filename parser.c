@@ -3117,6 +3117,10 @@ static const PyConsumer consumers[] = {
     {"set", "$set()", "$out.add(", ");", ""},
 };
 
+/* Literal separators cannot override join. Like CPython, collect all items
+   before validating their types or reading mutable buffers. */
+static const PyConsumer join_items = {"join", "[]", "$out.push(", ");", ""};
+
 static void comp(Python *, Tree *, const PyConsumer *);
 static void assign(Python *p, Tree *t, unsigned id);
 
@@ -3398,7 +3402,17 @@ static void call(Python *p, Tree *n, int iterating) {
     if (tk) {
       emit(p, ",true)(");
     }
-    arguments(p, n, !tk);
+    Tree *receiver = field(fn, "value");
+    if (!tk && !strcmp(attr, "join") && is(receiver, "Constant") &&
+        (is(field(receiver, "value"), "str") ||
+         is(field(receiver, "value"), "bytes")) &&
+        is(arg, "GeneratorExp") && !more(arg) && !field(n, "keywords") &&
+        !suspends(p, arg)) {
+      emit(p, ",");
+      comp(p, arg, &join_items);
+    } else {
+      arguments(p, n, !tk);
+    }
   } else {
     if (is(fn, "Name")) {
       /* An immediate loop consumes the iterator privately. Resolve the actual
@@ -3456,7 +3470,7 @@ static const char *range_arg(int n, int i) {
   return n == 1 || i == 1 ? "stop" : i == 0 ? "start" : "step";
 }
 
-static void range_loop(Python *p, Tree *args, int n, unsigned id, int parameters) {
+static int range_bounds(Python *p, Tree *args, int n, unsigned id, int parameters) {
   if (!parameters) {
     int i = 0;
     for (Tree *arg = args; arg; arg = more(arg)) {
@@ -3498,6 +3512,10 @@ static void range_loop(Python *p, Tree *args, int n, unsigned id, int parameters
     }
     emit(p, "}");
   }
+  return guards;
+}
+
+static void range_loop(Python *p, int n, unsigned id, int guards) {
   emit(p, "for(let $tmp%u=", id);
   if (n == 1) {
     emit(p, "0;");
@@ -3624,7 +3642,15 @@ static void comp(Python *p, Tree *n, const PyConsumer *consumer) {
     int arity = g == first ? bounds : range_call(p, iter) ? range_arity(args) : 0;
     unsigned id = g == first && bounds ? outer_id : ++p->serial;
     if (arity) {
-      range_loop(p, args, arity, id, g == first);
+      int guards = range_bounds(p, args, arity, id, g == first);
+      if (g == first && consumer == &join_items) {
+        emit(p, "try{");
+      }
+      range_loop(p, arity, id, guards);
+    } else if (g == first && consumer == &join_items) {
+      /* Acquiring the outer iterator happens before entering the generator. */
+      emit(p, "const $source=$iter($outer%s);try{for(const $tmp%u of $source){",
+           flat_iteration_width(p, field(g, "target")) >= 0 ? ",'rows'" : "", id);
     } else {
       emit(p, "for(const $tmp%u of $iter(", id);
       if (g == first) {
@@ -3689,6 +3715,13 @@ static void comp(Python *p, Tree *n, const PyConsumer *consumer) {
   emit(p, "%s", consumer ? consumer->after : ");");
   for (Tree *g = first; g; g = more(g)) {
     emit(p, "}");
+  }
+  if (consumer == &join_items) {
+    /* The outer expression is evaluated by the caller, outside the generator. */
+    emit(p, "}catch($e){if($matches($e,$errors.types.StopIteration))"
+            "throw $exception($errors.types.RuntimeError('generator raised "
+            "StopIteration'),$e);"
+            "throw $e;}");
   }
   if (consumer) {
     emit(p, "%s", consumer->finish);
@@ -4802,7 +4835,7 @@ static int counted_range(Python *p, Tree *n, unsigned id) {
   Tree *args = field(iter, "args");
   int arity = range_arity(args);
   if (arity) {
-    range_loop(p, args, arity, id, 0);
+    range_loop(p, arity, id, range_bounds(p, args, arity, id, 0));
     return 1;
   }
   emit(p, "const $r%u=", id);

@@ -207,3 +207,72 @@ def consume(sorted):
 
 saved = consume(lambda it: it)
 print(type(saved).__name__, next(saved), list(saved))
+
+# Literal join exhausts its generator before inspecting any of its items.
+print(':'.join(str(i * j) for i in range(4) for j in range(i) if j != 1))
+print(b''.join(x for x in []))
+shared = bytearray(b'a')
+
+
+def change(i):
+    shared[0] += 1
+    return shared
+
+
+print(b'-'.join(change(i) for i in range(3)))
+seen = []
+try:
+    ''.join(seen.append(i) for i in range(3))
+except TypeError:
+    print('exhausted', seen)
+try:
+    b''.join(1 // i for i in (1, 0))
+except ZeroDivisionError:
+    print('producer failed first')
+
+
+def stop():
+    raise StopIteration('stop')
+
+
+try:
+    ''.join(stop() for i in range(1))
+except RuntimeError as error:
+    print(error)
+try:
+    ''.join(x for x in stop())
+except StopIteration as error:
+    print(error)
+
+
+class First:
+    def join(self, items):
+        return next(items)
+
+
+print(First().join(1 // i for i in (1, 0)))
+
+
+class Text(str):
+    def __str__(self):
+        return 'override'
+
+
+parts = ['a', Text('b')]
+print('/'.join(parts), str(parts[1]))
+for sep, items in [('', ['a', 1]), (b'', [b'a', 'b'])]:
+    try:
+        sep.join(iter(items))
+    except TypeError as error:
+        print(error)
+
+
+class NoIterator:
+    def __iter__(self):
+        raise StopIteration('outer iterator')
+
+
+try:
+    ''.join(x for x in NoIterator())
+except StopIteration as error:
+    print(error)
