@@ -92,3 +92,18 @@ match [1, 2]:
 
 for count in (-1, 0, 1, 2, 3, 7, 16, 17):
     print(b'abc' * count, count * b'', bytearray(b'xy') * count)
+
+payload = b'\x00\xff\x80A' * 65
+buffer = bytearray()
+buffer.extend(payload)
+print(buffer == payload, payload == bytes(buffer), buffer != payload[:-1])
+for offset in (0, 128, -1):
+    changed = buffer.copy()
+    changed[offset] ^= 128
+    print(payload == changed, changed != payload, bytes(changed) == payload)
+with memoryview(buffer) as view:
+    buffer.extend(b'')
+    try:
+        buffer.extend(b'x')
+    except BufferError:
+        print(view.tobytes() == payload)
