@@ -3037,6 +3037,36 @@ static void comparison(Python *p, Tree *n) {
   }
 }
 
+/* Emits the truth of a test. Each operand of `and`, `or` and `not` is tested once and
+   its value is not kept, so none of them needs a function of its own. */
+static void condition(Python *p, Tree *n) {
+  Tree *op = field(n, "op");
+  if (is(n, "BoolOp") && !suspends(p, n)) {
+    emit(p, "(");
+    for (Tree *v = field(n, "values"); v; v = more(v)) {
+      condition(p, v);
+      if (more(v)) {
+        emit(p, is(op, "And") ? "&&" : "||");
+      }
+    }
+    emit(p, ")");
+    return;
+  }
+  if (is(n, "UnaryOp") && is(op, "Not")) {
+    emit(p, "!");
+    condition(p, field(n, "operand"));
+    return;
+  }
+  /* Membership and identity produce booleans. Other comparisons may
+     return an object with user-defined truth testing. */
+  op = field(n, "ops");
+  int boolean = is(n, "Compare") && !more(op) &&
+                (is(op, "In") || is(op, "NotIn") || is(op, "Is") || is(op, "IsNot"));
+  emit(p, boolean ? "(" : "$bool(");
+  expr(p, n);
+  emit(p, ")");
+}
+
 static void keyword_arguments(Python *p, Tree *kw, int comma) {
   if (!kw) {
     return;
@@ -3704,15 +3734,9 @@ static void comp(Python *p, Tree *n, const PyConsumer *consumer) {
       }
     }
     for (Tree *test = field(g, "ifs"); test; test = more(test)) {
-      /* Membership and identity produce booleans. Other comparisons may
-         return an object with user-defined truth testing. */
-      Tree *op = field(test, "ops");
-      int boolean =
-          is(test, "Compare") && !more(op) &&
-          (is(op, "In") || is(op, "NotIn") || is(op, "Is") || is(op, "IsNot"));
-      emit(p, boolean ? "if(!(" : "if(!$bool(");
-      expr(p, test);
-      emit(p, "))continue;");
+      emit(p, "if(!");
+      condition(p, test);
+      emit(p, ")continue;");
     }
   }
   if (dict) {
@@ -3971,7 +3995,13 @@ static void expr(Python *p, Tree *n) {
       emit(p, ")");
       return;
     }
-    emit(p, "(%s(", is(op, "Not") ? "!$bool" : operator_name(p, op));
+    if (is(op, "Not")) {
+      emit(p, "(");
+      condition(p, n);
+      emit(p, ")");
+      return;
+    }
+    emit(p, "(%s(", operator_name(p, op));
     expr(p, field(n, "operand"));
     emit(p, "))");
   } else if (is(n, "Compare")) {
@@ -3993,9 +4023,9 @@ static void expr(Python *p, Tree *n) {
     }
     emit(p, "return %s$x%s;})()%s", box, end, waits ? ")[0]" : "");
   } else if (is(n, "IfExp")) {
-    emit(p, "($bool(");
-    expr(p, field(n, "test"));
-    emit(p, ")?");
+    emit(p, "(");
+    condition(p, field(n, "test"));
+    emit(p, "?");
     expr(p, field(n, "body"));
     emit(p, ":");
     expr(p, field(n, "orelse"));
@@ -4884,9 +4914,9 @@ static void loop_statement(Python *p, Tree *n, unsigned id) {
     if (is(test, "Constant") && is(field(test, "value"), "bool")) {
       emit(p, "while(%s){", text(test, "value"));
     } else {
-      emit(p, "while($bool(");
-      expr(p, test);
-      emit(p, ")){");
+      emit(p, "while(");
+      condition(p, test);
+      emit(p, "){");
     }
   } else {
     int from_iter = 0;
@@ -6383,9 +6413,9 @@ static void block(Python *p, Tree *body) {
         plain_tested(p, n, field(n, "test"));
         emit(p, "){");
       } else {
-        emit(p, "if($bool(");
-        expr(p, field(n, "test"));
-        emit(p, ")){");
+        emit(p, "if(");
+        condition(p, field(n, "test"));
+        emit(p, "){");
       }
       block(p, field(n, "body"));
       emit(p, "}else{");
@@ -6419,9 +6449,9 @@ static void block(Python *p, Tree *body) {
     } else if (is(n, "ClassDef")) {
       class_def(p, n, slot(p, text(n, "name")));
     } else if (is(n, "Assert")) {
-      emit(p, "if(!$bool(");
-      expr(p, field(n, "test"));
-      emit(p, "))throw $AssertionError(");
+      emit(p, "if(!");
+      condition(p, field(n, "test"));
+      emit(p, ")throw $AssertionError(");
       expr(p, field(n, "msg"));
       emit(p, ");");
     } else if (is(n, "Raise")) {
@@ -6461,9 +6491,8 @@ static void block(Python *p, Tree *body) {
         emit(p, "if(");
         pattern(p, field(c, "pattern"), "$subject");
         if (field(c, "guard")) {
-          emit(p, "&&$bool(");
-          expr(p, field(c, "guard"));
-          emit(p, ")");
+          emit(p, "&&");
+          condition(p, field(c, "guard"));
         }
         emit(p, "){");
         block(p, field(c, "body"));
