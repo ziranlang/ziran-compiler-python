@@ -369,3 +369,14 @@ for precision in (2, 241, 1, 50, 257):
         c.logical_xor(a, bad)
     except DecimalException as error:
         print(type(error).__name__)
+
+# An unscaled integer square root must preserve the preferred exponent, including
+# trailing zeros. Adjacent nonsquares still require a full precision result.
+for digits in (16, 31, 87):
+    root = 10**digits - 123
+    for offset in (0, 1, -1):
+        for exponent in ('E-20', '00E-22', '0E-21'):
+            x = Decimal(str(root * root + offset) + exponent)
+            for precision in (digits, 2 * digits, 4 * digits):
+                c = Context(prec=precision)
+                print(c.sqrt(x), sorted(k.__name__ for k, v in c.flags.items() if v))
