@@ -160,3 +160,34 @@ for packet in (b'\x8b\xff\xff\xff\xff.', b'\x8b\x03\0\0\0\1', b'\x8a\x03\x02', b
 for size in (0, 1, 5, 6, 7, 11, 12, 13, 17, 18, 19, 255):
     packet = b'\x80\x04\x8a' + bytes([size]) + b'\xff' * size + b'.'
     print(pickle.loads(packet), pickle.load(BytesIO(packet)), list(read_ops(packet))[1][1:])
+
+# Hash iterators discover exhaustion after starting the next batch.
+for size in (0, 1, 999, 1000, 1001, 2000):
+    for container in ({i: i for i in range(size)}, set(range(size))):
+        packet = pickle.dumps(container, 5)
+        print(size, len(packet), pickle.loads(packet) == container,
+              [(op.name, pos) for op, arg, pos in read_ops(packet)
+               if op.name in ('MARK', 'SETITEM', 'SETITEMS', 'ADDITEMS')])
+
+
+def changing(item):
+    if item == 1:
+        if mode == 'grow':
+            values.append(4)
+        elif mode == 'shrink':
+            values.pop()
+        elif mode == 'dict':
+            values[3] = 0
+        else:
+            values.add(3)
+
+
+for mode, values in [('grow', [1, 2, 3]), ('shrink', [1, 2, 3]), ('dict', {1: 0, 2: 0}), ('set', {1, 2})]:
+    stream = BytesIO()
+    writer = pickle.Pickler(stream, 5)
+    writer.persistent_id = changing
+    try:
+        writer.dump(values)
+        print(mode, pickle.loads(stream.getvalue()))
+    except RuntimeError as error:
+        print(mode, error)
