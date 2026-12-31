@@ -504,6 +504,11 @@ static const struct {
                "  return a;\n"
                "}\n"
                "$tuple.__name__='tuple';\n"},
+    /* Only library producers can register an immediate-loop implementation.
+       The callable may be rebound or supplied through a parameter. */
+    {"$loopSources", "const $loopSources = new WeakMap();\n"},
+    {"$iterationSource",
+     "const $iterationSource = fn => $weak($loopSources)?.get(fn) ?? fn;\n"},
     {"$iter",
      "function $iter(x, use) {\n"
      "  if (typeof x === 'string') return $stringAPI.characters(x);\n"

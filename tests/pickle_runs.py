@@ -70,3 +70,15 @@ try:
     next(ops)
 except ValueError as error:
     print(error)
+
+# Immediate iteration must still produce distinct, retainable opcode tuples.
+read_ops = pickletools.genops
+saved = [row for row in read_ops(b'K\x01K\x02.')]
+print([(op.name, arg, pos) for op, arg, pos in saved], saved[0] is saved[1])
+source = BytesIO(b'K\x01K\x02.')
+for row in read_ops(source):
+    print(row[0].name, source.tell())
+    break
+print([(op.name, arg, pos) for op, arg, pos in read_ops(source)])
+read_ops = lambda source: [('custom', source, 1)]
+print([row for row in read_ops('rebound')])

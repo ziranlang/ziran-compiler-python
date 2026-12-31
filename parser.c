@@ -3279,7 +3279,7 @@ static const char *conversion_call(Python *p, Tree *n) {
                                                                           : NULL;
 }
 
-static void call(Python *p, Tree *n) {
+static void call(Python *p, Tree *n, int iterating) {
   Tree *fn = field(n, "func"), *arg = field(n, "args");
   /* print of string literals, in a module that cannot redirect standard
      output or rebind print, writes the same line as the builtin without
@@ -3400,7 +3400,15 @@ static void call(Python *p, Tree *n) {
     arguments(p, n, !tk);
   } else {
     if (is(fn, "Name")) {
+      /* An immediate loop consumes the iterator privately. Resolve the actual
+         callable once, so aliases and rebinding retain ordinary call semantics. */
+      if (iterating) {
+        emit(p, "$iterationSource(");
+      }
       name_ref(p, fn);
+      if (iterating) {
+        emit(p, ")");
+      }
     } else {
       expr(p, fn);
     }
@@ -3408,6 +3416,15 @@ static void call(Python *p, Tree *n) {
     arguments(p, n, 0);
   }
   emit(p, boxed ? ")).$value" : run ? "))" : ")");
+}
+
+static void iteration_source(Python *p, Tree *n) {
+  if (is(n, "Call") && is(field(n, "func"), "Name") && !p->plain_view &&
+      !find_module(p, "warnings")) {
+    call(p, n, 1);
+  } else {
+    expr(p, n);
+  }
 }
 
 static int builtin_call_named(Python *p, Tree *iter, const char *name) {
@@ -3600,7 +3617,7 @@ static void comp(Python *p, Tree *n, const PyConsumer *consumer) {
       if (g == first) {
         emit(p, "$outer");
       } else {
-        expr(p, iter);
+        iteration_source(p, iter);
       }
       emit(p, ")){");
     }
@@ -3629,8 +3646,9 @@ static void comp(Python *p, Tree *n, const PyConsumer *consumer) {
       /* Membership and identity produce booleans. Other comparisons may
          return an object with user-defined truth testing. */
       Tree *op = field(test, "ops");
-      int boolean = is(test, "Compare") && !more(op) &&
-                    (is(op, "In") || is(op, "NotIn") || is(op, "Is") || is(op, "IsNot"));
+      int boolean =
+          is(test, "Compare") && !more(op) &&
+          (is(op, "In") || is(op, "NotIn") || is(op, "Is") || is(op, "IsNot"));
       emit(p, boolean ? "if(!(" : "if(!$bool(");
       expr(p, test);
       emit(p, "))continue;");
@@ -3667,7 +3685,7 @@ static void comp(Python *p, Tree *n, const PyConsumer *consumer) {
   if (bounds) {
     list(p, field(outer, "args"));
   } else {
-    expr(p, outer);
+    iteration_source(p, outer);
   }
   if (generator && p->uses_code && !p->module->library) {
     emit(p, "),$codes%u.get(%zu))", p->module->id, n->offset);
@@ -3916,7 +3934,7 @@ static void expr(Python *p, Tree *n) {
     expr(p, value);
     emit(p, ")");
   } else if (is(n, "Call")) {
-    call(p, n);
+    call(p, n, 0);
   } else if (is(n, "Attribute")) {
     /* A saved C callback can reach this scope through a parameter, even when
        the calling module is the only one that imports its provider. */
@@ -4822,7 +4840,7 @@ static void loop_statement(Python *p, Tree *n, unsigned id) {
            id, wait_operator(p), id);
     } else if (!counted_range(p, n, id)) {
       emit(p, "for(const $tmp%u of $iter(", id);
-      expr(p, field(n, "iter"));
+      iteration_source(p, field(n, "iter"));
       emit(p, ")){");
     }
     iteration_target(p, field(n, "target"), id);
