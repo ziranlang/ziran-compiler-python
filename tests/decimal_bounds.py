@@ -125,3 +125,10 @@ for precision in (1, 8, 34, 68):
                  '2.79999', '2.80001', '5.6', '7.99999999999999999999', '8.00001'):
         x = Decimal(text)
         print(c.ln(x), c.log10(x), c.exp(x))
+
+for text in ('-0.00', '1E+20', 'Infinity', 'NaN42'):
+    x = Decimal(text)
+    print(type(x).__name__, x.real is x, x.imag, x.imag.imag, Decimal.imag.__get__(x))
+    with localcontext(capitals=0):
+        print(x, str(x), repr(x))
+    print(x, str(x), repr(x))
