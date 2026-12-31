@@ -184,11 +184,15 @@
      "};\n"},
     {"$dir",
      "function $dir(x) {\n"
+     "  // Fresh property names are strings. ASCII has identical code unit and\n"
+     "  // code point order. A custom __dir__ still needs full Python sorting.\n"
+     "  const ordered = keys => /[^\\x00-\\x7f]/.test(keys.join('')) ? $sorted(keys) : "
+     "keys.sort();\n"
+     "  if (x !== null && x?.$type === $moduleType) return "
+     "ordered([...Object.keys(x).filter((key) => x[key] !== undefined), '__name__']);\n"
+     "  if (x !== null && x?.__dir__ !== undefined) return $sorted(x.__dir__());\n"
      "  const names = new Set($objectNames.split(' '));\n"
      "  const add = (keys) => { for (const key of keys) names.add(key); };\n"
-     "  if (x !== null && x?.$type === $moduleType) return "
-     "$sorted([...Object.keys(x).filter((key) => x[key] !== undefined), '__name__']);\n"
-     "  if (x !== null && x?.__dir__ !== undefined) return $sorted(x.__dir__());\n"
      "  const kind = $typeName(x), type = typeof x === 'function' && x.$members ? x : "
      "x?.$type;\n"
      "  if (type?.$members) {\n"
@@ -206,7 +210,7 @@
      "kind].split(' '));\n"
      "  else if (x !== null && typeof x === 'object') add(Object.keys(x).filter((key) "
      "=> key[0] !== '$'));\n"
-     "  return $sorted(Array.from(names));\n"
+     "  return ordered(Array.from(names));\n"
      "}\n"},
     {"$py_dir", "const $py_dir = $dir;\n"},
     {"$lib_importlib",
