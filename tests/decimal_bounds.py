@@ -158,3 +158,12 @@ view2 = c.flags.items()
 print(view is view2, len(view2), (Inexact, True) in view2)
 c.clear_flags()
 print(len(view), (Inexact, False) in view, (Inexact, True) in view2)
+
+# Exact squares keep trailing zeros. Irrational roots can round across a decade.
+for precision in (1, 3, 8, 20):
+    c = Context(prec=precision, Emin=-3, Emax=3, clamp=1, rounding='ROUND_DOWN')
+    c.clear_traps()
+    for text in ('2.2500', '0.0250', '9.99999E+1', '9.99999E+7', '1.01E-8',
+                 '2.24999999999999999', '2.25000000000000001', '9007199254740991'):
+        c.clear_flags()
+        print(precision, text, c.sqrt(Decimal(text)), sorted(k.__name__ for k, v in c.flags.items() if v))
