@@ -9,3 +9,10 @@ for precision in (1, 7, 28):
         c.clear_flags()
         print(x, c.ln(x), x.log10(context=c), c.sqrt(x), c.exp(x))
         print(sorted(k.__name__ for k, v in c.flags.items() if v))
+
+# Extracted methods retain their original receiver across later operations.
+x = Decimal('2.25')
+y = Decimal('4.00')
+root = x.sqrt
+plus = y.__add__
+print(y.sqrt(), root(), plus(x), x.copy_negate(), x.real is x)
