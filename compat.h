@@ -43,8 +43,10 @@ static const char getattr_source[] =
     "$readAttribute(x,name,'dict',$method);\n"
     /* Builtin storage inherits JS methods. Python attributes explicitly
      * assigned to an instance or function still win. */
-    "    const inherited = x != null && Object.hasOwn(Object.prototype, name) &&\n"
-    "      (typeof x === 'function' || $builtinKind(x) !== undefined) &&\n"
+    "    const inherited = x != null && (Object.hasOwn(Object.prototype, name) ?\n"
+    "      typeof x === 'function' || $builtinKind(x) !== undefined :\n"
+    "      '" PY_LIST_METHODS "'.includes(' ' + name + ' ') && $builtinKind(x) === "
+    "'tuple') &&\n"
     "      !Object.hasOwn(x, name);\n"
     "    const hidden = typeof x === 'function' && "
     "['name','length','prototype','call','apply','bind'].includes(name) &&\n"
