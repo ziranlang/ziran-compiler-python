@@ -3112,6 +3112,7 @@ static const PyConsumer consumers[] = {
     {"any", "false", "if($bool(", "))return true;", ""},
     {"all", "true", "if(!$bool(", "))return false;", ""},
     {"list", "[]", "$out.push(", ");", ""},
+    {"sorted", "[]", "$out.push(", ");", "$sortValues($out,null,false);"},
     {"tuple", "[]", "$out.push(", ");", "$out.$tuple=true;"},
     {"set", "$set()", "$out.add(", ");", ""},
 };

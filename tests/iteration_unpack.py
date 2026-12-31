@@ -179,3 +179,31 @@ try:
 except ValueError as error:
     print(error)
 print(next(it, 'missing'), next(it, 'end'))
+
+# sorted consumes every item before comparing and preserves equal-key order.
+seen = []
+
+
+class Entry:
+    def __init__(self, rank, label):
+        self.rank, self.label = rank, label
+        seen.append(label)
+
+    def __lt__(self, other):
+        assert len(seen) == 4
+        return self.rank < other.rank
+
+
+entries = sorted(Entry(rank, label) for rank, label in [(2, 'a'), (1, 'b'), (2, 'c'), (1, 'd')])
+print(seen, [entry.label for entry in entries])
+print(sorted(x for x in ('é', 'a', '😀', 'é') if x != 'a'))
+print(sorted(i for i in range(0)))
+print(sorted((i for i in range(4)), reverse=True))
+
+
+def consume(sorted):
+    return sorted(x for x in (4, 1, 9))
+
+
+saved = consume(lambda it: it)
+print(type(saved).__name__, next(saved), list(saved))
