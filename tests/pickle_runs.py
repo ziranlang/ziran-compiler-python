@@ -266,3 +266,15 @@ for packet in (b'\x8c\x03abcq\xffh\xff.', b'X\x03\0\0\0abcr\x00\x01\0\0j\x00\x01
         print(pickle.loads(packet))
     except pickle.UnpicklingError as error:
         print(error)
+
+# Compare standalone integers with the recursive writer and file API.
+for proto in (None, -1, 0, 1, 2, 3, 4, 5):
+    for value in (0, 255, 256, 65535, 65536, -2147483648, -2147483649,
+                  2147483647, 2147483648, -(1 << 127), 1 << 127, 1 << 2040,
+                  False, None, -0.0):
+        wire = pickle.dumps(value, proto)
+        file = BytesIO()
+        pickle.Pickler(file, proto).dump(value)
+        print(proto, len(wire), wire[:24], wire[-6:], wire == file.getvalue(),
+              pickle.loads(wire + b'trailing') == value,
+              pickle.loads(pickle.dumps([value], protocol=proto)) == [value])
