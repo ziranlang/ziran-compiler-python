@@ -108,3 +108,12 @@ for precision in (1, 3, 15, 16, 38):
                  '999999.999999999999999999999999', '1E-80', '123456789123456789123456789123456789'):
         c.clear_flags()
         print(c.sqrt(Decimal(text)), sorted(k.__name__ for k, v in c.flags.items() if v))
+
+from decimal import Rounded, Underflow, Overflow, DecimalException
+c = Context(prec=3, Emin=-2, Emax=2, traps=[Rounded, Inexact, Underflow, Overflow])
+for text in ('1', '-99', '99'):
+    c.clear_flags()
+    try:
+        c.exp(Decimal(text))
+    except DecimalException as error:
+        print(type(error).__name__, sorted(k.__name__ for k, v in c.flags.items() if v))
