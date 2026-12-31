@@ -288,3 +288,19 @@ for packet in (b'Nh\x04.', b'Nj\x00\x01\0\0.', b'Nj\x01\x02', b'Nh', b'Nq\x00h\x
         print(pickle.loads(packet))
     except pickle.UnpicklingError as error:
         print(error)
+
+# Scalar runs can resume after a nested object, a long integer, or a frame.
+for protocol in (1, 2, 4, 5):
+    shared = [77]
+    row = [shared] + [None, 256, True, -1] * 10 + [2**80, -0.0] + [65535] * 65
+    for container in (list, tuple):
+        values = container(row * 11 + [shared])
+        packet = pickle.dumps(values, protocol)
+        decoded = pickle.loads(packet)
+        print(len(packet), packet[:24], packet[-24:], decoded == values,
+              decoded[0] is decoded[-1], pickle.dumps(decoded, protocol) == packet)
+for pad in (65410, 65487, 65520):
+    values = (b'a' * pad,) + tuple([256, None, -1, True, 1] * 80)
+    packet = pickle.dumps(values, 5)
+    print(len(packet), pickle.loads(packet) == values,
+          [(a, pos) for op, a, pos in read_ops(packet) if op.name == 'FRAME'])
