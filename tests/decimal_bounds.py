@@ -340,3 +340,14 @@ for clamp in (0, 1):
             c.quantize(Decimal(value), Decimal(target))
         except DecimalException as error:
             print(type(error).__name__, sorted(k.__name__ for k, v in c.flags.items() if v))
+
+# Shared numeric text decoding handles ASCII, mixed digit blocks, supplementary
+# digits and the different underscore rules of Decimal versus int and float.
+for text in ('  -001_235  ', '٣٤٥', '１２３', '१٢3４', '𝟙𝟚𝟛𝟜', '𝟖𝟡𝟢', '٣_٤_٥',
+             '  +٣.٤٥e-٢ ', '1__2', '_1_', '1_2_', '  -0.00 ', '9e+3', '1_2.3_4'):
+    print(Decimal(text))
+    for convert in (int, float):
+        try:
+            print(convert(text))
+        except ValueError as error:
+            print(type(error).__name__)
