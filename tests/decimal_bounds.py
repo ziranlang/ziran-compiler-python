@@ -246,3 +246,33 @@ for precision in (1, 2, 7, 14, 15, 28):
     for value in ('4.' + '0' * 480, '2.' + '0' * 480, '0.' + '9' * 480):
         c.clear_flags()
         print(c.sqrt(Decimal(value)), sorted(k.__name__ for k, v in c.flags.items() if v))
+
+# Direct, extracted, and class descriptors must validate arguments alike.
+c = Context(prec=4)
+v = Decimal(2)
+for method in (c.sqrt, c.next_plus, c.shift, c.compare):
+    try:
+        method()
+    except TypeError as error:
+        print(error)
+    try:
+        method(v, v, v)
+    except TypeError as error:
+        print(error)
+    try:
+        method(a=v)
+    except TypeError as error:
+        print(error)
+try:
+    c.sqrt(v, v)
+except TypeError as error:
+    print(error)
+try:
+    Decimal.shift(v, 1, context=0)
+except TypeError as error:
+    print(error)
+try:
+    v.sqrt(context='wrong')
+except TypeError as error:
+    print(error)
+print(Decimal.shift(v, other=1, context=c), v.shift(other=1, context=c))
