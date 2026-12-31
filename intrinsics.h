@@ -1537,6 +1537,7 @@ static const struct {
      "$sliceAPI.slice)(lo, hi, step));\n"
      "  const data = typeof a === \"string\" ? $stringAPI.characters(a) : a;\n"
      "  const [start, end, stride] = key.indices(data.length);\n"
+     "  if (stride === 1 && a instanceof Uint8Array) return a.slice(start, end);\n"
      "  const out = [];\n"
      "  for (let i = start; stride > 0 ? i < end : i > end; i += stride) "
      "out.push(data[i]);\n"
