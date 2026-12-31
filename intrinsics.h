@@ -1285,7 +1285,8 @@ static const struct {
      "}\n"},
     {"$formatMethod",
      "function $formatMethod(x, name, ...args) {\n"
-     "  const unbound = $textTypeMethod(x, name, $formatMethod);\n"
+     "  const unbound = typeof x === 'function' && $textTypeMethod(x, name, "
+     "$formatMethod);\n"
      "  if (unbound) return unbound(...args);\n"
      "  if (x?.$value !== undefined && x[name] === undefined) x = x.$value;\n"
      "  if (typeof x !== 'string') return $method(x, name, ...args);\n"
@@ -2029,7 +2030,12 @@ static const struct {
                    "  if (typeof value === 'string') return choices.includes(value);\n"
                    "  return $compare('in', value, $tuple(choices));\n"
                    "}\n"},
-    {"$compare", "function $compare(op, a, b) { return $bool($rich(op, a, b)); }\n"},
+    {"$compare", "function $compare(op, a, b) {\n"
+                 "  if (op === 'is') return a === b;\n"
+                 "  if (op === 'is not') return a !== b;\n"
+                 "  const result = $rich(op, a, b);\n"
+                 "  return typeof result === 'boolean' ? result : $bool(result);\n"
+                 "}\n"},
     /* A comparison in a program gives what the method of a class returns. */
     {"$rich",
      "function $rich(op, a, b) {\n"
@@ -2199,7 +2205,8 @@ static const struct {
      "}\n"},
     {"$codecMethod",
      "function $codecMethod(x, name, ...args) {\n"
-     "  const unbound = $textTypeMethod(x, name, $codecMethod);\n"
+     "  const unbound = typeof x === 'function' && $textTypeMethod(x, name, "
+     "$codecMethod);\n"
      "  if (unbound) return unbound(...args);\n"
      "  if (x?.$value !== undefined && x[name] === undefined) x = x.$value;\n"
      "  if ((name === 'encode' && typeof x === 'string') ||\n"
@@ -2487,7 +2494,7 @@ static const struct {
      "    if (value !== undefined) return $when('Map', $dictNative)(value);\n"
      "    if (x.$plainKeys !== false) return args.length === 1 ? null : args[1];\n"
      "  }\n"
-     "  const unbound = $textTypeMethod(x, name, $method);\n"
+     "  const unbound = typeof x === 'function' && $textTypeMethod(x, name, $method);\n"
      "  if (unbound) return unbound(...args);\n"
      "  if(x===$class($dict) && name!=='fromkeys') {\n"
      "    if(!(args[0] instanceof Map)) throw $TypeError('descriptor requires a dict "
@@ -2520,7 +2527,7 @@ static const struct {
      "      return result;\n"
      "    }\n"
      "    const fn = (layered === undefined ? x[name] : layered(x, name)) ?? "
-     "$missingMethod(x, name), result = $callWith(fn, x, args);\n"
+     "$missingMethod(x, name), result = Reflect.apply(fn, x, args);\n"
      "    return fn.$zx_json === true ? $when('Map', $zxFromJson)(result) : result;\n"
      "  }\n"
      "  if (name === 'splitlines' && (typeof x === 'string' || x instanceof "
@@ -2649,7 +2656,7 @@ static const struct {
      "  if (known && typeof x === 'function') x = edge.target(x);\n"
      "  const fn = (x == null ? undefined : x[name]) ?? $missingMethod(x, name), "
      "result = known && typeof fn === 'function' ? edge.method(x, fn, args) : "
-     "$callWith(fn, x, args);\n"
+     "Reflect.apply(fn, x, args);\n"
      "  return fn.$zx_json === true ? $when('Map', $zxFromJson)(result) : result;\n"
      "}\n"},
     {"$order", "function $order(a, b) {\n"
