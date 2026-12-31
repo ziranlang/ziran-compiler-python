@@ -3874,6 +3874,12 @@ static int await_generator_method(Python *p, Tree *call, int cancellable) {
   return 1;
 }
 
+/* Subscripts may invoke __index__ without an explicit call expression. */
+static int warning_site(Tree *n) {
+  return is(n, "Call") || is(n, "Subscript") ||
+         (n->field && part_of(n, "decorator_list"));
+}
+
 static void expr(Python *p, Tree *n) {
   if (!n) {
     emit(p, "null");
@@ -3881,8 +3887,7 @@ static void expr(Python *p, Tree *n) {
   }
   /* A nested call or a decorator can be on a different line from its
    * enclosing statement. Report the location where the call was made. */
-  if ((is(n, "Call") || (n->field && part_of(n, "decorator_list"))) &&
-      find_module(p, "warnings")) {
+  if (warning_site(n) && find_module(p, "warnings")) {
     mark(p, n);
   }
   if (p->plain_view && plain_expression(p, n)) {
@@ -7064,8 +7069,7 @@ static void diagnostic_text(Python *p, const char *s, size_t n) {
 
 static void diagnostic_calls(Tree *n, unsigned char *calls, size_t size) {
   for (; n; n = n->next) {
-    if ((is(n, "Call") || (n->field && part_of(n, "decorator_list"))) &&
-        n->offset < size) {
+    if (warning_site(n) && n->offset < size) {
       calls[n->offset] = 1;
     }
     diagnostic_calls(n->child, calls, size);
