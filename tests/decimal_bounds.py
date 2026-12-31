@@ -154,3 +154,7 @@ it = iter(view)
 print(next(it)[0].__name__)
 c.flags[Inexact] = True
 print([(key.__name__, value) for key, value in it])
+view2 = c.flags.items()
+print(view is view2, len(view2), (Inexact, True) in view2)
+c.clear_flags()
+print(len(view), (Inexact, False) in view, (Inexact, True) in view2)
