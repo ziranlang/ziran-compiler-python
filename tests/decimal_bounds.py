@@ -230,3 +230,19 @@ for v in (Decimal('-0.00'), Decimal('NaN3'), Decimal('-Infinity'), c.sqrt(Decima
         v.real = Decimal(0)
     except AttributeError:
         print('read-only')
+
+# A very long discarded tail can move a root across a half-even midpoint.
+# Trailing zero pairs on an exact square affect Rounded but not Inexact.
+for precision in (1, 2, 7, 14, 15, 28):
+    c = Context(prec=precision, Emin=-8, Emax=8, rounding='ROUND_UP')
+    c.clear_traps()
+    for digit in (0, 2, 3, 9):
+        root = (10**precision + 10 * digit + 5) * 10**120
+        for change in (-1, 0, 1):
+            for exponent in (-260, -242, -241):
+                v = Decimal(str(root * root + change) + 'E' + str(exponent))
+                c.clear_flags()
+                print(c.sqrt(v), sorted(k.__name__ for k, v in c.flags.items() if v))
+    for value in ('4.' + '0' * 480, '2.' + '0' * 480, '0.' + '9' * 480):
+        c.clear_flags()
+        print(c.sqrt(Decimal(value)), sorted(k.__name__ for k, v in c.flags.items() if v))
