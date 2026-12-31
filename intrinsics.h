@@ -967,6 +967,12 @@ static const struct {
      "  $intDigits(text.length - (text[0] === '-' ? 1 : 0), false);\n"
      "  return text;\n"
      "}\n"},
+    {"$strResult",
+     "function $strResult(result) {\n"
+     "  if (typeof result === 'string' || typeof result?.$value === 'string')\n"
+     "    return result;\n"
+     "  throw $TypeError('__str__ returned non-string (type ' + $typeName(result) + ')');\n"
+     "}\n"},
     {"$str",
      "function $str(x = \"\", encoding, errors) {\n"
      "  if (typeof encoding === 'string' || encoding?.$keywords !== undefined || "
@@ -1002,9 +1008,9 @@ static const struct {
      "    return s + quote;\n"
      "  }\n"
      "  if (typeof x === 'object' && x.$extends !== undefined && !x.$value) return "
-     "x.__str__ ? x.__str__() : x.__repr__();\n"
+     "x.__str__ ? $strResult(x.__str__()) : x.__repr__();\n"
      "  if (Array.isArray(x)) {\n"
-     "    if (x.$tuple && x.__str__) return x.__str__();\n"
+     "    if (x.$tuple && x.__str__) return $strResult(x.__str__());\n"
      "    const body = x.map((v) => x.$itemRepr ? x.$itemRepr(v) : $repr(v)).join(\", "
      "\");\n"
      "    return x.$tuple ? \"(\" + body + (x.length === 1 ? \",\" : \"\") + \")\" : "
@@ -1030,7 +1036,7 @@ static const struct {
      "'.' : '';\n"
      "    return \"<class '\" + prefix + (x.__qualname__ ?? x.__name__) + \"'>\";\n"
      "  }\n"
-     "  if (x.__str__) return x.__str__();\n"
+     "  if (x.__str__) return $strResult(x.__str__());\n"
      "  if (x.__repr__) return x.__repr__();\n"
      "  if (x.kind && x.args && x.args.$tuple && x.message !== undefined) {\n"
      "    if (x.args.length === 0) return '';\n"
