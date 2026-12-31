@@ -322,7 +322,7 @@ for precision in (1, 3, 9, 30):
 
 # Quantize signals Subnormal on the rounded result, never Underflow. Clamp
 # and carry must be resolved before reporting flags or raising a trap.
-from decimal import Subnormal, Clamped
+from decimal import Subnormal, Clamped, InvalidOperation
 for clamp in (0, 1):
     c = Context(prec=3, Emin=-2, Emax=2, clamp=clamp)
     c.clear_traps()
@@ -351,3 +351,21 @@ for text in ('  -001_235  ', '٣٤٥', '１２３', '१٢3４', '𝟙𝟚𝟛�
             print(convert(text))
         except ValueError as error:
             print(type(error).__name__)
+
+# Logical input validation survives precision changes. Invalid digits above
+# the precision must still signal after the flag is cleared or traps change.
+a = Decimal('101001' * 40)
+b = Decimal('1100101' * 32)
+bad = Decimal('2' + '0' * 290 + '1')
+for precision in (2, 241, 1, 50, 257):
+    c = Context(prec=precision)
+    c.clear_traps()
+    print(c.logical_or(a, b), c.logical_xor(a, b), c.logical_and(a, b), c.logical_invert(a))
+    print(c.logical_and(bad, a), any(c.flags.values()))
+    c.clear_flags()
+    print(c.logical_invert(bad), any(c.flags.values()))
+    c.traps[InvalidOperation] = True
+    try:
+        c.logical_xor(a, bad)
+    except DecimalException as error:
+        print(type(error).__name__)
