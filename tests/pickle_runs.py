@@ -48,3 +48,12 @@ for bits in (39, 40, 46, 47, 48, 49):
     for value in (-(2**bits)-1, -(2**bits), 2**bits-1, 2**bits):
         packet = pickle.dumps(value, 5)
         print(pickle.loads(packet), [(op.name, n) for op, n, pos in pickletools.genops(packet)])
+
+# Breaking out of a loop must leave the generator ready at the next record.
+ops = pickletools.genops(b'K\x03M\x01\x04.')
+for op, value, pos in ops:
+    print(op.name, value, pos)
+    break
+print(next(ops)[1:])
+print([op.name for op, value, pos in ops])
+print(next(ops, None))
