@@ -3526,20 +3526,32 @@ static int makes_functions(Tree *n) {
 /* Flat names cannot change the sequence while its elements are being stored.
    Check the entire row before the first store. Nested targets, user-defined
    iteration and starred assignment still require the full unpacking rules. */
-static void iteration_target(Python *p, Tree *to, unsigned id) {
+static int flat_iteration_width(Python *p, Tree *to) {
   if (p->plain_view || p->scope->class_name || (!is(to, "Tuple") && !is(to, "List"))) {
+    return -1;
+  }
+  int count = 0;
+  for (Tree *item = field(to, "elts"); item; item = more(item)) {
+    if (!is(item, "Name")) {
+      return -1;
+    }
+    count++;
+  }
+  return count;
+}
+
+/* Only these targets consume the row itself before advancing the iterator. */
+static void end_iteration_source(Python *p, Tree *to) {
+  emit(p, flat_iteration_width(p, to) >= 0 ? ",'rows')){" : ")){");
+}
+
+static void iteration_target(Python *p, Tree *to, unsigned id) {
+  int count = flat_iteration_width(p, to);
+  if (count < 0) {
     assign(p, to, id);
     return;
   }
   Tree *items = field(to, "elts");
-  int count = 0;
-  for (Tree *item = items; item; item = more(item)) {
-    if (!is(item, "Name")) {
-      assign(p, to, id);
-      return;
-    }
-    count++;
-  }
   emit(p,
        "const $row%u=Array.isArray($tmp%u)&&$tmp%u.length===%d&&"
        "!('__iter__' in $tmp%u)?$tmp%u:$unpack($tmp%u,%d,-1);",
@@ -3619,7 +3631,7 @@ static void comp(Python *p, Tree *n, const PyConsumer *consumer) {
       } else {
         iteration_source(p, iter);
       }
-      emit(p, ")){");
+      end_iteration_source(p, field(g, "target"));
     }
     Tree *to = field(g, "target");
     if (is(to, "Name")) {
@@ -4841,7 +4853,7 @@ static void loop_statement(Python *p, Tree *n, unsigned id) {
     } else if (!counted_range(p, n, id)) {
       emit(p, "for(const $tmp%u of $iter(", id);
       iteration_source(p, field(n, "iter"));
-      emit(p, ")){");
+      end_iteration_source(p, field(n, "target"));
     }
     iteration_target(p, field(n, "target"), id);
   }

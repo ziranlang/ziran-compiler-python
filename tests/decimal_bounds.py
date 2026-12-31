@@ -204,3 +204,10 @@ except TypeError as error:
 print(it.send(None)[0].__name__, it.gi_suspended)
 it.close()
 print(it.gi_suspended, next(it, None))
+
+c.clear_flags()
+kept = list(view)
+for key, value in view:
+    print(key.__name__, value)
+    c.flags[kept[-1][0]] = True
+print([value for key, value in kept], [value for key, value in view])

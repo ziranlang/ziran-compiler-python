@@ -96,3 +96,15 @@ try:
     ops.throw(ValueError('cancel'))
 except ValueError as error:
     print(error, ops.gi_suspended, next(ops, None), source.tell())
+
+# Each flat loop owns its decoder, including nested and suspended iterations.
+read_ops = pickletools.genops
+packet = b'K\x03M\x04\x01.'
+print([(x, y, i, j) for a, x, i in read_ops(packet) for b, y, j in read_ops(packet)])
+g = ((op.name, arg, pos) for op, arg, pos in read_ops(packet))
+print(next(g), list(g))
+try:
+    for x, y in read_ops(packet):
+        pass
+except ValueError as error:
+    print(error)
