@@ -278,3 +278,13 @@ for proto in (None, -1, 0, 1, 2, 3, 4, 5):
         print(proto, len(wire), wire[:24], wire[-6:], wire == file.getvalue(),
               pickle.loads(wire + b'trailing') == value,
               pickle.loads(pickle.dumps([value], protocol=proto)) == [value])
+
+# A GET at the start of a MARK can refer to the list currently being built.
+for packet in (b']q\x00(h\x00h\x00e.', b']r\x00\x01\0\0(j\x00\x01\0\0j\x00\x01\0\0e.'):
+    cycle = pickle.loads(packet)
+    print(len(cycle), cycle[0] is cycle, cycle[1] is cycle)
+for packet in (b'Nh\x04.', b'Nj\x00\x01\0\0.', b'Nj\x01\x02', b'Nh', b'Nq\x00h\x00.'):
+    try:
+        print(pickle.loads(packet))
+    except pickle.UnpicklingError as error:
+        print(error)
