@@ -64,7 +64,7 @@ typedef struct PlainMark {
 typedef struct Python {
   struct Python *imports;
   Binding *libraries;
-  unsigned intrinsic_modules, public_imports, site_builtins;
+  unsigned intrinsic_modules, public_imports, site_builtins, rpc_aliases;
   Binding *projection;
   unsigned projection_id;
   FloatConstant *floats;
@@ -2420,7 +2420,8 @@ static void collect_globals(Python *p, Tree *n) {
         p->public_imports |= IMPORT_UUID;
       } else if (*module && listed(" xml xml.parsers xml.parsers.expat ", module)) {
         p->public_imports |= IMPORT_XML;
-      } else if (*module && listed(" xmlrpc xmlrpc.client ", module)) {
+      } else if (!p->rpc_aliases && *module &&
+                 listed(" xmlrpc xmlrpc.client ", module)) {
         p->public_imports |= IMPORT_XMLRPC;
       }
       if (!strcmp(module, "gettext")) {
@@ -5823,6 +5824,16 @@ static void import_module(Python *p, Tree *n, unsigned id) {
     if (p->directory && !strcmp(module, "shutil") &&
         (!from || a == field(n, "names"))) {
       emit(p, "$shutilModule();");
+    }
+    if (p->rpc_aliases && !strcmp(module, "xmlrpc.client")) {
+      emit(p, "%s={", slot(p, name));
+      for (size_t i = 0; i < sizeof rpc_aliases / sizeof *rpc_aliases; i++) {
+        if (p->rpc_aliases & (1u << i)) {
+          emit(p, "%s:%s,", rpc_aliases[i].name, rpc_aliases[i].value);
+        }
+      }
+      emit(p, "};");
+      continue;
     }
     /* The XML-RPC client exposes the same package objects as ordinary imports.
      * Initialize them at the first import, after the program modules exist. */

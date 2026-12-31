@@ -124,6 +124,23 @@ with tempfile.TemporaryDirectory(prefix='python-linking-') as temp:
         assert (b'package://ziran/python/strings.c' in data) != methods
         assert run('build/ziran-run', image) == run(sys.executable, '-I', program)
 
+    # Reading re-exported types can avoid the transport. Escaped, mutated
+    # and dynamically queried clients still expose the full package.
+    for body, transport in [
+            ('from decimal import Decimal\nfrom io import BytesIO\n'
+             'def types(): return rpc.Decimal is Decimal, rpc.BytesIO is BytesIO\n'
+             'print(types(), rpc.Boolean is bool, rpc.boolean is bool)', False),
+            ('print(rpc.Decimal("2.30"))', False),
+            ('print(rpc.Boolean(0), rpc.boolean(1))', False),
+            ('client = rpc\nprint(client.Server is client.ServerProxy)', True),
+            ('rpc.Boolean = int\nprint(rpc.Boolean(2))', True),
+            ('print(getattr(rpc, "MININT"))', True),
+            ('print(rpc.Decimal("1"), rpc.MAXINT)', True)]:
+        program.write_text('import xmlrpc.client as rpc\n' + body + '\n')
+        size(program)
+        assert (b'_xmlrpc_transport' in image.read_bytes()) == transport, body
+        assert run('build/ziran-run', image) == run(sys.executable, '-I', program), body
+
     hello = size('examples/hello-window/main.py')
     assert hello < WINDOW, f'hello-window.py is {hello} bytes'
     # Packages can take the values of a plain view as they are, its functions too. A

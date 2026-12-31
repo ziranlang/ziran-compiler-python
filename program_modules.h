@@ -286,6 +286,63 @@ static int direct_parser(Python *p, Tree *statement, Tree *alias) {
          members;
 }
 
+/* These client exports are aliases, with no dependency on packet or
+ * transport initialization. Inspect every use, including nested scopes.
+ * Reject other modules, namespace reflection, mutation and escaped aliases. */
+static const struct {
+  const char *name, *value;
+} rpc_aliases[] = {{"Decimal", "$lib_decimal.Decimal"},
+                   {"Boolean", "$bool"},
+                   {"boolean", "$bool"},
+                   {"BytesIO", "$fiIo.BytesIO"}};
+
+static int rpc_reads(Tree *n, Tree *parent, Tree *statement, const char *root,
+                     unsigned *used) {
+  for (; n; n = n->next) {
+    if (n == statement) {
+      continue;
+    }
+    if (is(n, "Import") || is(n, "ImportFrom")) {
+      for (Tree *a = field(n, "names"); a; a = more(a)) {
+        const char *module = is(n, "Import") ? text(a, "name") : text(n, "module");
+        if (!listed(" decimal io ", module) || !strcmp(text(a, "name"), "*")) {
+          return 0;
+        }
+      }
+    }
+    if (is(n, "Name")) {
+      const char *name = text(n, "id");
+      if (listed(" globals locals vars eval exec __import__ __builtins__ getattr ",
+                 name)) {
+        return 0;
+      }
+      if (!strcmp(name, root)) {
+        if (!is(parent, "Attribute") || field(parent, "value") != n ||
+            !is(field(parent, "ctx"), "Load")) {
+          return 0;
+        }
+        size_t i = 0;
+        while (i < sizeof rpc_aliases / sizeof *rpc_aliases &&
+               strcmp(text(parent, "attr"), rpc_aliases[i].name)) {
+          i++;
+        }
+        if (i == sizeof rpc_aliases / sizeof *rpc_aliases) {
+          return 0;
+        }
+        *used |= 1u << i;
+      }
+    }
+    if (is(n, "Attribute") &&
+        listed(" __globals__ f_globals f_locals modules ", text(n, "attr"))) {
+      return 0;
+    }
+    if (!rpc_reads(n->child, n, statement, root, used)) {
+      return 0;
+    }
+  }
+  return 1;
+}
+
 #include "site_builtins.h"
 
 static void read_imports(Python *p, Tree *n) {
@@ -304,6 +361,14 @@ static void read_imports(Python *p, Tree *n) {
         if (!strcmp(name, "builtins")) {
           const char *member = from ? text(a, "name") : "*";
           p->site_builtins |= !strcmp(member, "*") ? SITE_ALL : site_builtin(member);
+        }
+        if (!from && !strcmp(name, "xmlrpc.client") && p->module == p->modules &&
+            field(a, "asname") && !more(field(n, "names"))) {
+          unsigned used = 0;
+          if (rpc_reads(p->module->body, NULL, n, text(a, "asname"), &used) && used) {
+            p->rpc_aliases = used;
+            continue;
+          }
         }
         if (plain_datetime(p, n, a) || direct_parser(p, n, a)) {
           continue;
