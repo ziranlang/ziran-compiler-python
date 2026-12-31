@@ -229,3 +229,22 @@ for pad in (65520, 65524, 65529):
     wire = pickle.dumps(values, 5)
     print(len(wire), wire[-150:], pickle.loads(wire)[1],
           [(arg, pos) for op, arg, pos in read_ops(wire) if op.name == 'FRAME'])
+
+# Signed LONG records cross both the wide conversion and LONG4 boundaries.
+for bits in (1014, 1015, 1016, 1019, 1023, 1024, 2039, 2040, 2041, 16384):
+    for sign in (1, -1):
+        for tail in (-1, 0, 0xabcdef9876543210):
+            n = sign * ((1 << bits) + tail)
+            packet = pickle.dumps(n, 5)
+            print(len(packet), packet[:26], packet[-12:], pickle.loads(packet) == n,
+                  [v == n for op, v, pos in read_ops(packet) if op.name in ('LONG1', 'LONG4')])
+for byte in (b'\x00', b'\xff'):
+    data = b'\x8a\x80' + b'\x91' + byte * 127 + b'.'
+    print(pickle.loads(data), [(op.name, v, pos) for op, v, pos in read_ops(data)])
+
+# A dense signed payload spans multiple conversion chunks, in both directions.
+for high in (b'\x71', b'\xa3'):
+    payload = bytes(range(256)) * 33 + high
+    packet = b'\x80\x02\x8b\x01\x21\x00\x00' + payload + b'.'
+    n = pickle.loads(packet)
+    print(n < 0, n % 1000000007, pickle.dumps(n, 2) == packet)
