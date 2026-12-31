@@ -28,3 +28,9 @@ for proto in (1, 2, 4, 5):
     print(len(data), decoded == record, decoded[0] is decoded[2])
     print([(op.name, pos) for op, arg, pos in pickletools.genops(data)
            if op.name in ('BINGET', 'APPENDS', 'STOP')])
+
+for data in (b'J\x00\x00\x00\x80.', b'r\xff\xff\xff\xff.', b'J\x00\x00\x00'):
+    try:
+        print([(op.name, arg, pos) for op, arg, pos in pickletools.genops(data)])
+    except ValueError as error:
+        print(error)

@@ -1,4 +1,4 @@
-from decimal import Context, Decimal, Inexact
+from decimal import Context, Decimal, Inexact, localcontext
 
 for precision in (1, 7, 28):
     c = Context(prec=precision, Emin=-12, Emax=12)
@@ -43,3 +43,11 @@ for limit in (2, 6, 12, 2):
     c.clear_flags()
     print(c.exp(Decimal('-25')), c.exp(Decimal('25')), c.Etiny(), c.Etop())
     print(sorted(k.__name__ for k, v in c.flags.items() if v))
+
+
+root = Decimal(value='2').sqrt
+near = Decimal('12.345').remainder_near
+with localcontext(prec=4) as active:
+    print(root(), root(context=c), near(other=3, context=active))
+    active.prec = 8
+    print(root(), near(3), near(3, c))
