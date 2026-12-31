@@ -324,3 +324,16 @@ for size in (0, 1, 511, 2049):
     if size:
         right[-1] = -1
         print(left != right, tuple(left) != tuple(right))
+
+# Direct flat enumeration may recycle the internal pair. Public rows must
+# still survive later advances, including through an alias or saved iterator.
+numbered = enumerate
+for start in (2**53 - 1, -2**53 - 1, 2**81):
+    print([(i, x) for i, x in numbered('abc', start)])
+    print([pair for pair in numbered('abc', start)])
+    it = numbered('abc', start)
+    first = next(it)
+    print([(i, x) for i, x in it], first)
+print([(i, j, x) for i, s in numbered(('ab', 'cd')) for j, x in numbered(s, i)])
+print([i for i, x in numbered([0, -0.0, 1, -3, 1.25, float('nan'), 2**85]) if x])
+print([i for i, x in numbered(Source(), Index())])
