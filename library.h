@@ -18223,6 +18223,9 @@ static const char alias_source[] =
 
 static const char union_source[] =
     "function $typeOr(a, b) {\n"
+    "  if (typeof a === 'number' && typeof b === 'number')\n"
+    "    return (a | 0) === a && (b | 0) === b && (a !== 0 || 1 / a > 0) &&\n"
+    "      (b !== 0 || 1 / b > 0) ? a | b : $binary('|', a, b);\n"
     "  function typeLike(v) {\n"
     "    return v === null || (typeof v === 'function' && v.__name__) || (v != null && "
     "(v.$union || v.__origin__ || v.$typing || v.$parameterType));\n"

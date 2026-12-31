@@ -2885,6 +2885,9 @@ static const char *operator_name(Python *p, Tree *op) {
 /* Common operators have a helper of their own, so no operator name is compared
    while the program runs. Emits the call up to its first operand. */
 static void operator_call(Python *p, const char *symbol, const char *general) {
+  /* $if asks for the truth of a comparison. */
+  int truth = !strcmp(general, "$if");
+
   static const struct {
     const char *symbol, *helper, *inplace;
   } helpers[] = {
@@ -2898,7 +2901,7 @@ static void operator_call(Python *p, const char *symbol, const char *general) {
   for (size_t i = 0; i < sizeof helpers / sizeof *helpers; i++) {
     const char *helper = inplace ? helpers[i].inplace : helpers[i].helper;
     if (helper && !strcmp(symbol, helpers[i].symbol)) {
-      emit(p, "%s(", helper);
+      emit(p, "%s%s(", truth ? "$if" : "", truth ? helper + strlen("$op") : helper);
       return;
     }
   }
@@ -2994,6 +2997,90 @@ static int literal_strings(Tree *arg) {
   return 1;
 }
 
+/* Reading a name or a literal twice gives the same value both times. */
+static int repeatable(Tree *n) {
+  return is(n, "Name") || is(n, "Constant");
+}
+
+/* Membership, identity and `not` produce booleans. Other comparisons may return an
+   object with user-defined truth testing. */
+static int produces_boolean(Tree *n) {
+  Tree *op = field(n, "ops");
+  if (is(n, "BoolOp")) {
+    for (Tree *v = field(n, "values"); v; v = more(v)) {
+      if (!produces_boolean(v)) {
+        return 0;
+      }
+    }
+    return 1;
+  }
+  return is(n, "UnaryOp")
+             ? is(field(n, "op"), "Not")
+             : is(n, "Compare") && !more(op) &&
+                   (is(op, "In") || is(op, "NotIn") || is(op, "Is") || is(op, "IsNot"));
+}
+
+/* Whether N is a literal that compares as a plain number or text. */
+static const char *plain_literal(Tree *n) {
+  Tree *value = is(n, "Constant") ? field(n, "value") : NULL;
+  if (value && is(value, "int")) {
+    return strtoull(value->text, NULL, 10) <= 9007199254740991ULL ? "number" : NULL;
+  }
+  return value && is(value, "str") ? "string" : NULL;
+}
+
+/* A name against a literal, without a call when the name holds a value of the same
+   type. TRUTH asks for a boolean. */
+static int compare_literal(Python *p, Tree *op, Tree *left, Tree *right, int truth) {
+  static const struct {
+    const char *name, *symbol;
+    int text;
+  } plain[] = {{"Eq", "===", 1}, {"NotEq", "!==", 1}, {"Lt", "<", 0},
+               {"LtE", "<=", 0}, {"Gt", ">", 0},      {"GtE", ">=", 0}};
+
+  const char *type = plain_literal(right);
+  if (!type || !is(left, "Name")) {
+    return 0;
+  }
+  for (size_t i = 0; i < sizeof plain / sizeof *plain; i++) {
+    if (is(op, plain[i].name) && (plain[i].text || !strcmp(type, "number"))) {
+      emit(p, "(typeof ");
+      expr(p, left);
+      emit(p, "==='%s'?", type);
+      expr(p, left);
+      emit(p, "%s", plain[i].symbol);
+      expr(p, right);
+      emit(p, ":");
+      operator_call(p, operator_name(p, op), truth ? "$if" : "$compare");
+      expr(p, left);
+      emit(p, ",");
+      expr(p, right);
+      emit(p, "))");
+      return 1;
+    }
+  }
+  return 0;
+}
+
+/* One comparison, as in `left op right`. TRUTH asks for a boolean. */
+static void compare_pair(Python *p, Tree *op, Tree *left, Tree *right, int truth) {
+  if (compare_literal(p, op, left, right, truth)) {
+    return;
+  }
+  int identity = is(op, "Is") || is(op, "IsNot");
+  if (identity) {
+    emit(p, "((");
+  } else if (is(op, "In") || is(op, "NotIn")) {
+    emit(p, is(op, "In") ? "$opIn(" : "!$opIn(");
+  } else {
+    operator_call(p, operator_name(p, op), truth ? "$if" : "$compare");
+  }
+  expr(p, left);
+  emit(p, is(op, "Is") ? ")===(" : identity ? ")!==(" : ",");
+  expr(p, right);
+  emit(p, identity ? "))" : ")");
+}
+
 static void comparison(Python *p, Tree *n) {
   Tree *op = field(n, "ops"), *rhs = field(n, "comparators");
   int chain = more(op) != NULL, waits = chain && suspends(p, n);
@@ -3013,28 +3100,22 @@ static void comparison(Python *p, Tree *n) {
     emit(p, ",$choices%u)", choices);
     return;
   }
-  if (chain) {
-    emit(p, waits && resumable(p) ? "(yield* (function*(){let $r,$left="
-            : waits               ? "(await (async()=>{let $r,$left="
-                                  : "(()=>{let $r,$left=");
-  } else {
-    operator_call(p, operator_name(p, op), "$compare");
+  if (!chain) {
+    compare_pair(p, op, field(n, "left"), rhs, 0);
+    return;
   }
+  emit(p, waits && resumable(p) ? "(yield* (function*(){let $r,$left="
+          : waits               ? "(await (async()=>{let $r,$left="
+                                : "(()=>{let $r,$left=");
   expr(p, field(n, "left"));
   for (; op; op = more(op), rhs = more(rhs)) {
-    if (chain) {
-      emit(p, ";$r=");
-      operator_call(p, operator_name(p, op), "$compare");
-      emit(p, "$left,$left=");
-    } else {
-      emit(p, ",");
-    }
+    emit(p, ";$r=");
+    operator_call(p, operator_name(p, op), "$compare");
+    emit(p, "$left,$left=");
     expr(p, rhs);
-    emit(p, !chain ? ")" : more(op) ? ");if(!$bool($r))return $r" : ");");
+    emit(p, more(op) ? ");if(!$bool($r))return $r" : ");");
   }
-  if (chain) {
-    emit(p, waits ? "return $r;})())" : "return $r;})()");
-  }
+  emit(p, waits ? "return $r;})())" : "return $r;})()");
 }
 
 /* Emits the truth of a test. Each operand of `and`, `or` and `not` is tested once and
@@ -3057,14 +3138,58 @@ static void condition(Python *p, Tree *n) {
     condition(p, field(n, "operand"));
     return;
   }
-  /* Membership and identity produce booleans. Other comparisons may
-     return an object with user-defined truth testing. */
-  op = field(n, "ops");
-  int boolean = is(n, "Compare") && !more(op) &&
-                (is(op, "In") || is(op, "NotIn") || is(op, "Is") || is(op, "IsNot"));
-  emit(p, boolean ? "(" : "$bool(");
+  if (is(n, "Compare") && !suspends(p, n)) {
+    Tree *left = field(n, "left"), *right = field(n, "comparators");
+    int plain = 1;
+    for (Tree *middle = right; more(middle); middle = more(middle)) {
+      plain &= repeatable(middle);
+    }
+    if (plain) {
+      emit(p, "(");
+      for (op = field(n, "ops"); op; op = more(op), left = right, right = more(right)) {
+        compare_pair(p, op, left, right, 1);
+        emit(p, more(op) ? "&&" : ")");
+      }
+      return;
+    }
+  }
+  emit(p, produces_boolean(n) ? "(" : "$bool(");
   expr(p, n);
   emit(p, ")");
+}
+
+/* The value of `and` or `or` from the operand V on. Only an operand that must not be
+   evaluated twice needs a function to hold it. */
+static void either_value(Python *p, Tree *v, int both) {
+  if (!more(v)) {
+    expr(p, v);
+  } else if (produces_boolean(v)) {
+    emit(p, "((");
+    expr(p, v);
+    emit(p, both ? ")&&(" : ")||(");
+    either_value(p, more(v), both);
+    emit(p, "))");
+  } else if (repeatable(v)) {
+    emit(p, "($bool(");
+    expr(p, v);
+    emit(p, ")?(");
+    if (both) {
+      either_value(p, more(v), both);
+      emit(p, "):");
+      expr(p, v);
+    } else {
+      expr(p, v);
+      emit(p, "):");
+      either_value(p, more(v), both);
+    }
+    emit(p, ")");
+  } else {
+    emit(p, "(()=>{const $x=");
+    expr(p, v);
+    emit(p, both ? ";return $bool($x)?(" : ";return $bool($x)?$x:(");
+    either_value(p, more(v), both);
+    emit(p, both ? "):$x;})()" : ");})()");
+  }
 }
 
 static void keyword_arguments(Python *p, Tree *kw, int comma) {
@@ -4008,20 +4133,21 @@ static void expr(Python *p, Tree *n) {
     comparison(p, n);
   } else if (is(n, "BoolOp")) {
     /* A box keeps the await from running a coroutine that is only a value. */
-    int waits = suspends(p, n);
-    const char *box = waits ? "[" : "", *end = waits ? "]" : "";
-    emit(p, waits && resumable(p) ? "(yield* (function*(){let $x;"
-            : waits               ? "(await (async()=>{let $x;"
-                                  : "(()=>{let $x;");
+    if (!suspends(p, n)) {
+      either_value(p, field(n, "values"), is(op, "And"));
+      return;
+    }
+    emit(p,
+         resumable(p) ? "(yield* (function*(){let $x;" : "(await (async()=>{let $x;");
     for (Tree *v = field(n, "values"); v; v = more(v)) {
       emit(p, "$x=");
       expr(p, v);
       emit(p, ";");
       if (more(v)) {
-        emit(p, "if(%s$bool($x))return %s$x%s;", is(op, "And") ? "!" : "", box, end);
+        emit(p, "if(%s$bool($x))return [$x];", is(op, "And") ? "!" : "");
       }
     }
-    emit(p, "return %s$x%s;})()%s", box, end, waits ? ")[0]" : "");
+    emit(p, "return [$x];})())[0]");
   } else if (is(n, "IfExp")) {
     emit(p, "(");
     condition(p, field(n, "test"));
@@ -4687,7 +4813,23 @@ static void define(Python *p, Tree *n, int method) {
       emit(p, "const $me%zu=$args[0];", p->class_id - 1);
     }
   }
-  emit(p, "const $values=$bind($args,[");
+
+  /* Most calls give each parameter one positional value. Those need no names. */
+  enum { DIRECT_PARAMETERS = 8 };
+
+  emit(p, "const $values=");
+  if (!groups[2] && positional <= DIRECT_PARAMETERS && !field(args, "vararg") &&
+      !field(args, "kwarg")) {
+    emit(p, "$args.length===%d", positional);
+    for (int j = 0; j < positional; j++) {
+      emit(p, "&&$args[%d]!==undefined", j);
+    }
+    if (positional) {
+      emit(p, "&&$args[%d]?.$keywords===undefined", positional - 1);
+    }
+    emit(p, "?$args:");
+  }
+  emit(p, "$bind($args,[");
   for (int j = 0; j < 3; j++) {
     for (Tree *a = groups[j]; a; a = more(a)) {
       emit(p, "'%s',", text(a, "arg"));
