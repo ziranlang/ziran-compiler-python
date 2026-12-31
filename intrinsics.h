@@ -3027,8 +3027,9 @@ static const struct {
               "  if (defaults.length) return defaults[0];\n"
               "  throw $stopped(step.value);\n"
               "}\n"},
-    {"$stopped", "const $stopped = (value) => value == null ? $StopIteration() :\n"
-                 "  $errors.types.StopIteration(value);\n"},
+    {"$stopped",
+     "const $stopped = (value) => value == null ? $errors.types.StopIteration() :\n"
+     "  $errors.types.StopIteration(value);\n"},
     {"$isGenerator", "const $isGenerator = (x) => x != null && !x.$type && typeof "
                      "x.next === 'function' "
                      "&&\n"
