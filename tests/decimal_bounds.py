@@ -1,4 +1,4 @@
-from decimal import Context, Decimal
+from decimal import Context, Decimal, Inexact
 
 for precision in (1, 7, 28):
     c = Context(prec=precision, Emin=-12, Emax=12)
@@ -16,3 +16,14 @@ y = Decimal('4.00')
 root = x.sqrt
 plus = y.__add__
 print(y.sqrt(), root(), plus(x), x.copy_negate(), x.real is x)
+
+# Reuse a coefficient across exponents and different trap settings.
+
+c = Context(prec=9)
+print(c.ln(Decimal('7.25')), c.log10(Decimal('7250E-1')))
+c.clear_flags()
+c.traps[Inexact] = True
+try:
+    c.log10(Decimal('72.5'))
+except Inexact:
+    print(c.flags[Inexact])
