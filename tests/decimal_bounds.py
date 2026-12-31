@@ -222,3 +222,11 @@ for width in (1, 31, 32, 53, 64, 65, 129, 513):
         c.clear_flags()
         print(width, c.logical_and(a, b), c.logical_or(a, b), c.logical_xor(a, b))
         print(sorted(k.__name__ for k, v in c.flags.items() if v))
+
+# The real component is the original object, including for nonfinite values.
+for v in (Decimal('-0.00'), Decimal('NaN3'), Decimal('-Infinity'), c.sqrt(Decimal(2))):
+    print(v.real is v, v.real.real is v, Decimal.real.__get__(v, Decimal) is v)
+    try:
+        v.real = Decimal(0)
+    except AttributeError:
+        print('read-only')
