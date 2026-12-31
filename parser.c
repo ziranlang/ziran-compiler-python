@@ -7211,6 +7211,10 @@ const Language python_language = {
     .apply_array = 1,
     .ieee_power = 1,
     .trace_source = 1,
+    .private_prototypes = 1,
+    .private_patterns = 1,
+    .plain_operands = 1,
+    .tracks_maps = 1,
 #ifdef PYTHON_CHANNEL
     .finish = python_parser_finish,
     .wait = python_parser_wait,
