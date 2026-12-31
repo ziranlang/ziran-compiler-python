@@ -317,3 +317,23 @@ packet = bytearray(b'C\x03abc.')
 value = pickle.loads(packet)
 packet[2] = 90
 print(value, pickle.loads(packet))
+
+# Dense memo entries may be overwritten or followed by sparse explicit PUTs.
+# MEMOIZE counts entries, including when that index is already occupied.
+for packet in (b'(Nq\0K\x07q\0h\0K\x08\x94h\x01t.',
+               b'(N\x94K\x02q\x06K\x03\x94h\0h\x06h\x02t.',
+               b'(K\x01q\x01K\x04\x94h\x01t.',
+               b'(Np0\nI12\np3\ng0\ng3\nt.', b'Nq\x04h\x02.'):
+    for load in (lambda: pickle.loads(packet), lambda: pickle.load(BytesIO(packet))):
+        try:
+            print(load())
+        except pickle.UnpicklingError as error:
+            print(error)
+shared = []
+shared.append(shared)
+packet = pickle.dumps([shared, shared], 5)
+first = pickle.loads(packet)
+first[0].append(8)
+for i in range(4):
+    other = pickle.loads(packet)
+    print(len(other[0]), other[0] is other[1], other[0][0] is other[0], other[0] is first[0])
