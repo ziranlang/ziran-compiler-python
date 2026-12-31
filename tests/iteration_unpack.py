@@ -72,3 +72,16 @@ converted = tuple(source)
 source.append(5)
 print(expanded, converted, source, type(expanded) is tuple)
 print([(*row, i) for i, row in enumerate([source, [], ('a',)])])
+
+# Repeated literal choices invoke equality in source order on every iteration.
+class Pick:
+    def __eq__(self, value):
+        print('eq', value)
+        return [1] if value == 'yes' else []
+
+
+choices = [Pick(), 'yes', None, Pick()]
+print([i for i, x in enumerate(choices) if x is not None and x in ('no', 'no', 'yes')])
+print([i for i, x in enumerate(choices) if x not in ('yes', 'no')])
+print([i for i, x in enumerate(choices) if x is None])
+print([i for i, x in enumerate(choices) if x == 'no'])

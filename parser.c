@@ -3000,11 +3000,17 @@ static void comparison(Python *p, Tree *n) {
   /* A chained comparison may need the tuple itself as the next operand. */
   if (!chain && (is(op, "In") || is(op, "NotIn")) && is(rhs, "Tuple") &&
       literal_strings(field(rhs, "elts"))) {
+    /* Neither the container nor any mutable element can escape this test.
+       Keep the ordered choices once, including duplicates for reflected __eq__. */
+    unsigned choices = ++p->serial;
+    emit(p->imports, "const $choices%u=[", choices);
+    for (Tree *item = field(rhs, "elts"); item; item = more(item)) {
+      emit(p->imports, "%s%s", field(item, "value")->text, more(item) ? "," : "");
+    }
+    emit(p->imports, "];\n");
     emit(p, is(op, "NotIn") ? "!$inStrings(" : "$inStrings(");
     expr(p, field(n, "left"));
-    emit(p, ",[");
-    list(p, field(rhs, "elts"));
-    emit(p, "])");
+    emit(p, ",$choices%u)", choices);
     return;
   }
   if (chain) {
@@ -3620,7 +3626,12 @@ static void comp(Python *p, Tree *n, const PyConsumer *consumer) {
       }
     }
     for (Tree *test = field(g, "ifs"); test; test = more(test)) {
-      emit(p, "if(!$bool(");
+      /* Membership and identity produce booleans. Other comparisons may
+         return an object with user-defined truth testing. */
+      Tree *op = field(test, "ops");
+      int boolean = is(test, "Compare") && !more(op) &&
+                    (is(op, "In") || is(op, "NotIn") || is(op, "Is") || is(op, "IsNot"));
+      emit(p, boolean ? "if(!(" : "if(!$bool(");
       expr(p, test);
       emit(p, "))continue;");
     }
