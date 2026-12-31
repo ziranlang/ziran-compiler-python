@@ -42,3 +42,9 @@ stream = BytesIO(mixed)
 for source in (mixed, stream, stream):
     print([(op.name, value, pos) for op, value, pos in pickletools.genops(source)])
 print(stream.tell())
+
+# Signed six-byte LONG1 values and unsigned frame lengths use different signs.
+for bits in (39, 40, 46, 47, 48, 49):
+    for value in (-(2**bits)-1, -(2**bits), 2**bits-1, 2**bits):
+        packet = pickle.dumps(value, 5)
+        print(pickle.loads(packet), [(op.name, n) for op, n, pos in pickletools.genops(packet)])
