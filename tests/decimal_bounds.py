@@ -390,3 +390,17 @@ for text in ('000', '-000.000', '+.0012000', '-000012.3400', '00010E-8',
             c.clear_flags()
             print(x, x.to_eng_string(), format(x, 'f'), format(x, '+.4g'),
                   format(x, '.3E'), format(x, '.14e'), format(x, 'e'), x, any(c.flags.values()))
+
+# A sticky flag still raises when a trap is enabled after the first operation.
+c = Context(prec=3, Emin=-2, Emax=2)
+for text in ('2', '1E-20', '1E+20', '-1'):
+    c.clear_flags()
+    c.clear_traps()
+    x = Decimal(text)
+    print(c.sqrt(x))
+    for trap in (Rounded, Inexact, Underflow, Overflow, InvalidOperation):
+        c.traps[trap] = True
+        try:
+            print(c.sqrt(x))
+        except DecimalException as error:
+            print(type(error).__name__, sorted(k.__name__ for k, v in c.flags.items() if v))
