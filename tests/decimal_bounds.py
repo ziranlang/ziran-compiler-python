@@ -211,3 +211,14 @@ for key, value in view:
     print(key.__name__, value)
     c.flags[kept[-1][0]] = True
 print([value for key, value in kept], [value for key, value in view])
+
+# Validate discarded digits too. Leading zero extension and truncation cross
+# both machine-word and multiple-precision boundaries.
+for width in (1, 31, 32, 53, 64, 65, 129, 513):
+    c = Context(prec=width)
+    c.clear_traps()
+    a = Decimal('101100' * 100)
+    for b in (Decimal('0'), Decimal('1'), Decimal('110' * 55), Decimal('2' + '0' * 600)):
+        c.clear_flags()
+        print(width, c.logical_and(a, b), c.logical_or(a, b), c.logical_xor(a, b))
+        print(sorted(k.__name__ for k, v in c.flags.items() if v))
