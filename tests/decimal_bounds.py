@@ -95,3 +95,16 @@ for call in (lambda: x.sqrt(c, context=c), lambda: x.sqrt(unexpected=c),
         call()
     except TypeError as error:
         print(type(error).__name__)
+
+# Neighbours at the largest finite value, zero and the smallest subnormal.
+for precision in (1, 3, 15, 16, 38):
+    c = Context(prec=precision, Emin=-2, Emax=2, clamp=1)
+    c.clear_traps()
+    for text in ('999', '-999', '1E-4', '-1E-4', '1.000', '0.99999', '1E+3', '-1E+3'):
+        x = Decimal(text)
+        c.clear_flags()
+        print(c.next_plus(x), c.next_minus(x), any(c.flags.values()))
+    for text in ('2.25', '2.25000000000000000000000000001', '0.00009999999999999999',
+                 '999999.999999999999999999999999', '1E-80', '123456789123456789123456789123456789'):
+        c.clear_flags()
+        print(c.sqrt(Decimal(text)), sorted(k.__name__ for k, v in c.flags.items() if v))
