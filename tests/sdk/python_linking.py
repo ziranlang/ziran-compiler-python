@@ -60,15 +60,14 @@ def check_script_cache(folder):
     helper = folder / 'numbers_for_cache.py'
     program.write_text('from numbers_for_cache import limit\n'
                        'print([i % 3 for i in range(limit)])\n')
-    cache = folder / 'cache'
-    env = dict(os.environ, ZIRAN_ROOT=str(ROOT), XDG_CACHE_HOME=str(cache))
+    image = folder / 'build/parts/run/cached.py/program.zx'
+    env = dict(os.environ, ZIRAN_ROOT=str(ROOT))
     command = [ROOT / 'build/ziran-compile', 'run', program]
     for limit in (5, 8):
         helper.write_text(f'limit = {limit}\n')
         reference = subprocess.check_output([sys.executable, '-E', '-s', '-B', program],
                                             cwd=folder, timeout=30)
         assert subprocess.check_output(command, cwd=folder, env=env, timeout=30) == reference
-        image, = cache.glob('ziran/projects/*/compiler/zx01/*')
         stamp = image.stat().st_ctime_ns
         assert subprocess.check_output(command, cwd=folder, env=env, timeout=30) == reference
         assert image.stat().st_ctime_ns == stamp, 'warm Python run rewrote the linked image'

@@ -289,7 +289,10 @@ static int scalar_entry(Frontend *f, Python *p, Tree *body) {
     SourceOverlay *input = source_alloc(p->arena, sizeof *input);
     *input = (SourceOverlay){path, bytes, source->length, inputs};
     inputs = input;
-    Python module = {.arena = p->arena, .source = source};
+    Python module = {.arena = p->arena,
+                     .source = source,
+                     .frontend = f,
+                     .compiler_root = f->compiler_root};
     ScalarFunction *globals = NULL;
     if (!scalar_definitions(p, field(parse_tree(&module), "body"), NULL, &globals)) {
       return 0;
