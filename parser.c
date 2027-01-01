@@ -351,7 +351,7 @@ static const char grammar[] =
 #endif
     ;
 
-/* The native syntax cache requires private directories and atomic renames.
+/* The native syntax cache requires atomic renames.
  * Portable builds always pass the current source bytes to the grammar. */
 #ifndef ZIRAN_COMPILER_ZX
 #include "syntax_cache.h"
@@ -437,7 +437,11 @@ static Tree *parse_request(Python *p, enum PythonRequest metadata) {
   char *input;
 #ifndef ZIRAN_COMPILER_ZX
   PythonCacheEntry cache = {0};
-  input = metadata == PY_SYNTAX ? python_syntax_read(s, &cache) : NULL;
+  const char *sdk =
+      p->compiler_root && *p->compiler_root ? p->compiler_root : getenv("ZIRAN_ROOT");
+  input = metadata == PY_SYNTAX
+              ? python_syntax_read(s, sdk, p->frontend->entry_dir, &cache)
+              : NULL;
   if (input) {
     return decode(p, &input, 0);
   }

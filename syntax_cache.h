@@ -6,17 +6,17 @@
 #include "../../driver/distribution.h"
 #include "../../driver/packages/packages.h"
 
-/* One atomic entry per source and cache kind bounds growth across edits. */
+/* One file for each source, in the build folder of its module, holds what the grammar
+   said about the newest version. */
 typedef struct {
-  const char *directory, *path, *base;
+  const char *path;
+  const char *directory,
+      *module; /* For syntax: the folders of all entries and sources. */
   char key[65];
 } PythonCacheEntry;
 
 static char *python_cache_read(Arena *arena, const PythonCacheEntry *cache,
                                size_t *size) {
-  if (!host_private_directory(cache->directory)) {
-    return NULL;
-  }
   size_t length;
   const char *bytes = host_map_regular(cache->path, &length);
   if (!bytes) {
@@ -44,7 +44,8 @@ static void python_cache_identity(ZxSha256 *hash, const HostFileInfo *info) {
   zx_sha256_update(hash, &info->size, sizeof info->size);
 }
 
-static int python_syntax_entry(Source *source, PythonCacheEntry *cache) {
+static int python_syntax_entry(Source *source, const char *sdk, const char *program,
+                               PythonCacheEntry *cache) {
   char *python = host_find_program("python3");
   HostFileInfo info;
   if (!python || host_stat(python, 1, &info) || info.kind != HOST_FILE) {
@@ -58,27 +59,19 @@ static int python_syntax_entry(Source *source, PythonCacheEntry *cache) {
   zx_sha256_update(&hash, grammar, sizeof grammar);
   zx_sha256_update(&hash, source->text, source->length);
   zx_sha256_finish(hash, cache->key);
-  char *home = host_cache_home();
-  if (!home) {
+  char *build;
+  cache->module = package_module(source->arena, sdk, program, source->path, &build);
+  if (!cache->module) {
     return 0;
   }
-  free(home);
-  Arena *arena = source->arena;
-  char *dir = source_text(arena, source->path, strlen(source->path));
-  if (!host_parent(dir)) {
-    return 0;
-  }
-  const char *root = package_find_root(arena, dir);
-  char *base = package_project_cache(arena, root ? root : dir);
-  cache->base = base;
-  cache->directory = package_path(arena, base, "compiler/python");
-  char id[65];
-  zx_sha256_hex(source->path, strlen(source->path), id);
-  cache->path = package_path(arena, cache->directory, id);
+  cache->directory = package_path(source->arena, build, "parts/python");
+  cache->path = package_path(source->arena, cache->directory,
+                             source->path + strlen(cache->module) + 1);
   return 1;
 }
 
-static char *python_syntax_read(Source *source, PythonCacheEntry *cache) {
+static char *python_syntax_read(Source *source, const char *sdk, const char *program,
+                                PythonCacheEntry *cache) {
   /* An editor overlay may differ from the file read by another build. */
   FILE *disk = host_fopen(source->path, "rb");
   if (!disk) {
@@ -101,20 +94,61 @@ static char *python_syntax_read(Source *source, PythonCacheEntry *cache) {
   if (!same) {
     return NULL;
   }
-  if (!python_syntax_entry(source, cache)) {
+  if (!python_syntax_entry(source, sdk, program, cache)) {
     return NULL;
   }
   size_t size;
   return python_cache_read(source->arena, cache, &size);
 }
 
+/* Sources that are gone leave nothing behind. */
+static void python_remove_old(Arena *arena, const char *entries, const char *sources) {
+  char **names;
+  int count = host_list(entries, &names);
+  for (int i = 0; i < count; i++) {
+    const char *entry = package_path(arena, entries, names[i]);
+    const char *source = package_path(arena, sources, names[i]);
+    HostFileInfo info;
+    if (host_stat(entry, 0, &info)) {
+      continue;
+    }
+    if (!host_exists(source)) {
+      if (info.kind == HOST_DIRECTORY) {
+        host_remove_tree(entry);
+      } else {
+        host_unlink(entry);
+      }
+    } else if (info.kind == HOST_DIRECTORY) {
+      python_remove_old(arena, entry, source);
+    }
+    free(names[i]);
+  }
+  if (count >= 0) {
+    free(names);
+  }
+}
+
 static void python_cache_write(Arena *arena, const PythonCacheEntry *cache,
                                const void *bytes, size_t length) {
-  if (!cache->path || host_mkdirs(cache->directory) ||
-      !host_private_directory(cache->directory)) {
+  static int cleaned;
+  char *directory =
+      cache->path ? source_text(arena, cache->path, strlen(cache->path)) : NULL;
+  if (!directory || !host_parent(directory) ||
+      (!cache->directory && host_mkdirs(directory))) {
     return;
   }
-  char *tmp = package_path(arena, cache->directory, ".entry-XXXXXX");
+  if (cache->directory) {
+    char *build = source_text(arena, cache->directory, strlen(cache->directory));
+    if (!cleaned) {
+      python_remove_old(arena, cache->directory, cache->module);
+      cleaned = 1;
+    }
+    if (!host_parent(build) || !host_parent(build) ||
+        !package_parts(arena, build, "python") || host_mkdirs(directory)) {
+      return;
+    }
+  }
+  char *tmp = package_path(arena, directory, ".entry-XXXXXX");
   FILE *file = host_temp_file(tmp);
   if (!file) {
     return;
@@ -252,7 +286,7 @@ static int python_script_inputs(Frontend *f, ScriptCache *script) {
       out = write_input(out, sdk_name(root, m->path), m->source.text, m->source.length);
     } else if (m != f->entry && !m->inline_script) {
       PythonCacheEntry syntax = {0};
-      if (!python_syntax_read(&m->source, &syntax)) {
+      if (!python_syntax_read(&m->source, root, f->entry_dir, &syntax)) {
         return 0;
       }
       out = write_input(out, m->path + prefix, m->source.text, m->source.length);
@@ -298,8 +332,10 @@ static int unchanged_input(const char *path, const char *expected) {
 static int script_entry(ScriptCache *script, PythonCacheEntry *cache, int publish) {
   Source *source = &script->source;
   PythonCacheEntry syntax = {0};
-  if (!script->compiler_root || *script->compiler_root != '/' ||
-      !python_syntax_entry(source, &syntax)) {
+  char *folder = source_text(source->arena, source->path, strlen(source->path));
+  if (!host_parent(folder) || !script->compiler_root || *script->compiler_root != '/' ||
+      !script->file ||
+      !python_syntax_entry(source, script->compiler_root, folder, &syntax)) {
     return 0;
   }
   size_t size;
@@ -321,10 +357,7 @@ static int script_entry(ScriptCache *script, PythonCacheEntry *cache, int publis
   zx_sha256_update(&hash, edition, strlen(edition) + 1);
   zx_sha256_update(&hash, distribution_capability("waltPay") ? "1" : "0", 2);
   zx_sha256_finish(hash, cache->key);
-  char id[65];
-  zx_sha256_hex(source->path, strlen(source->path), id);
-  cache->directory = package_path(source->arena, syntax.base, "compiler/zx01");
-  cache->path = package_path(source->arena, cache->directory, id);
+  cache->path = script->file;
   return 1;
 }
 
